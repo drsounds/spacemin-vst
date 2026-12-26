@@ -21,7 +21,8 @@ Each build is under [Actions](../../../actions/workflows/native-windows.yml), at
 - `Spacemin-…`: the same files to copy yourself. `README.txt` in it says where they go.
 
 A tag such as `native-v0.1.0` makes a release with both. They aren't signed, so Windows warns
-about an unknown publisher the first time.
+about an unknown publisher the first time. The interface needs a graphics driver with OpenGL 2,
+which every ordinary Windows PC has.
 
 ## Playing
 

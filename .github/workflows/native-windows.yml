@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Configure
-        run: cmake -S native -B build -A x64 "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
+        run: cmake -S native -B build -A x64
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -88,9 +88,12 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path stage\* -DestinationPath "dist\${{ steps.stage.outputs.name }}.zip"
 
-      # The machine has no graphics card, so Mesa draws in software.
+      # The machine has no graphics card, so Mesa draws in software. It would choose Direct3D itself, which
+      # fails here.
       - name: Open the app and take a picture of it
         shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
         run: |
           curl.exe -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
           if ((Get-FileHash mesa.7z).Hash -ne "13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c") { throw "Not the Mesa it should be" }
@@ -99,11 +102,6 @@ jobs:
           $app = Start-Process -PassThru app\Spacemin.exe "--screenshot $PWD\screenshot.png"
           $null = $app.Handle
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "It never finished" }
-          if (-not (Test-Path screenshot.png)) {
-            $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-            Set-Content trace.txt "sxe -c `"k 40;g`" eh`nsxe -c `"k 40;g`" av`nbu ntdll!RtlExitUserProcess `"k 40;g`"`nbu ntdll!NtTerminateProcess `"r rdx;k 40;g`"`ng`nq"
-            & $cdb -G -cf trace.txt app\Spacemin.exe --screenshot "$PWD\screenshot.png" | Select-String -NotMatch "ModLoad"
-          }
           if (-not (Test-Path screenshot.png)) { throw "No picture, exit code $($app.ExitCode)" }
           Add-Type -AssemblyName System.Drawing
           $picture = [System.Drawing.Bitmap]::FromFile("$PWD\screenshot.png")
