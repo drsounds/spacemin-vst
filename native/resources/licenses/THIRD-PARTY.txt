@@ -3,7 +3,7 @@ Spacemin contains work by others. Their licences are in this folder.
   iPlug2          the plugin framework, with WDL (zlib-style licence)
   NanoVG          draws the interface (zlib licence)
   NanoSVG         part of iPlug2's drawing (zlib licence)
-  RtAudio, RtMidi sound and MIDI ports of the app (MIT-style licence, the same for both)
+  RtAudio, RtMidi sound of the app, and MIDI ports (MIT-style licence, the same for both)
   VST 3 SDK       (MIT licence) VST is a registered trademark of Steinberg Media Technologies GmbH.
   CLAP            and its helpers (MIT licence)
   ncnn            runs the hand model (BSD 3-Clause licence)

@@ -97,6 +97,8 @@ void defineParams(IPluginBase& plugin) {
   group = "MIDI";
   choice(kLeadMode, "Theremin plays", s.leadMode, {"what suits the tuning", "pitch bend", "separate notes"});
   plugin.GetParam(kBendRange)->InitInt("Pitch bend range", s.bendRange, 1, 48, "semitones", 0, group);
+  choice(kHandPorts, "MIDI outputs", HandPorts::Each,
+         {"one for each hand", "both hands on the first", "only the left hand", "only the right hand"});
   channel(kLeadChannel, "Theremin channel", s.leadChannel);
   channel(kChordChannel, "Chord channel", s.chordChannel);
   channel(kMelodyChannel, "Melody channel", s.melodyChannel);
@@ -142,8 +144,12 @@ const char* helpFor(int param) {
     case kLeadMode:
       return "Pitch bend glides like a theremin. Separate notes step. What suits the tuning: notes when the pitch is "
              "pulled to a scale or chord, bend otherwise.";
+    case kHandPorts:
+      return "One for each hand: the left is the first MIDI output, the right the second. If your DAW only takes one, choose "
+             "a Windows MIDI port for one hand above, such as one made by loopMIDI.";
+    case kMelodyChannel: return "The other hand's: its melodies, its volume and its pinch.";
     case kBendRange: return "Set the same range in the synthesizer that plays, or it will be out of tune.";
-    case kVolumeController: return "What the hand over the loop sends.";
+    case kVolumeController: return "What the hand over the loop sends, both to its own channel and to the theremin's.";
     case kSmoothing: return "Steadier hands, but a little later.";
     case kCameraFov: return "The camera's field of view. Change it if the distance to your hands seems wrong.";
     default: return "";
@@ -201,6 +207,8 @@ Settings readSettings(const IPluginBase& plugin) {
   s.gestureAmount = value(kGestureAmount);
   return s;
 }
+
+HandPorts readHandPorts(const IPluginBase& plugin) { return static_cast<HandPorts>(plugin.GetParam(kHandPorts)->Int()); }
 
 CameraTracker::Options readCameraOptions(const IPluginBase& plugin) {
   const auto value = [&](int param) { return plugin.GetParam(param)->Value(); };

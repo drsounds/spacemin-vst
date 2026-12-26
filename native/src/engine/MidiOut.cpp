@@ -42,11 +42,18 @@ MidiOut::MidiOut() {
   mBends.fill(kBendCentre);
 }
 
+bool MidiOut::route(Voice voice, Port port, int channel) {
+  int& line = mLines[static_cast<int>(voice)];
+  const int before = line;
+  line = static_cast<int>(port) * 16 + channel;
+  return line != before;
+}
+
 void MidiOut::noteOn(int note, double level, Voice voice) {
   if (note < 0 || note > 127) return;
   int8_t& held = mHeld[static_cast<int>(voice)][note];
   if (held >= 0) return;
-  held = static_cast<int8_t>(mChannels[static_cast<int>(voice)]);
+  held = static_cast<int8_t>(mLines[static_cast<int>(voice)]);
   // Velocity 0 would mean letting go.
   if (mHolders[held][note]++ == 0) send(0x90, held, note, std::max(1, to7Bits(level)));
 }
@@ -65,40 +72,42 @@ void MidiOut::releaseNotes() {
 }
 
 void MidiOut::restControllers() {
-  for (int channel = 0; channel < 16; channel++) {
+  for (int line = 0; line < kLines; line++) {
     for (int c = 1; c < static_cast<int>(Controller::Count); c++) {
       const auto controller = static_cast<Controller>(c);
-      controlOn(channel, controller, restingValue(controller));
+      controlOn(line, controller, restingValue(controller));
     }
-    bendOn(channel, kBendCentre);
+    bendOn(line, kBendCentre);
   }
 }
 
-void MidiOut::control(Controller controller, double value) {
-  if (controller != Controller::None) controlOn(mChannels[0], controller, to7Bits(value));
+void MidiOut::control(Controller controller, double value, Voice voice) {
+  if (controller != Controller::None) controlOn(mLines[static_cast<int>(voice)], controller, to7Bits(value));
 }
 
-void MidiOut::bend(double amount) {
-  bendOn(mChannels[0], std::clamp(static_cast<int>(std::lround(kBendCentre + amount * kBendCentre)), 0, 16383));
+void MidiOut::bend(double amount, Voice voice) {
+  bendOn(mLines[static_cast<int>(voice)], std::clamp(static_cast<int>(std::lround(kBendCentre + amount * kBendCentre)), 0, 16383));
 }
 
-void MidiOut::controlOn(int channel, Controller controller, int value) {
-  uint8_t& last = mControls[channel][static_cast<int>(controller)];
+void MidiOut::controlOn(int line, Controller controller, int value) {
+  uint8_t& last = mControls[line][static_cast<int>(controller)];
   if (last == value) return;
   last = static_cast<uint8_t>(value);
-  if (controller == Controller::Pressure) send(0xD0, channel, value, 0);
-  else send(0xB0, channel, controllerNumber(controller), value);
+  if (controller == Controller::Pressure) send(0xD0, line, value, 0);
+  else send(0xB0, line, controllerNumber(controller), value);
 }
 
-void MidiOut::bendOn(int channel, int value) {
-  if (mBends[channel] == value) return;
-  mBends[channel] = value;
-  send(0xE0, channel, value & 0x7F, value >> 7);
+void MidiOut::bendOn(int line, int value) {
+  if (mBends[line] == value) return;
+  mBends[line] = value;
+  send(0xE0, line, value & 0x7F, value >> 7);
 }
 
-void MidiOut::send(int status, int channel, int data1, int data2) {
-  if (mSink)
-    mSink->send({mOffset, static_cast<uint8_t>(status | channel), static_cast<uint8_t>(data1), static_cast<uint8_t>(data2)});
+void MidiOut::send(int status, int line, int data1, int data2) {
+  const auto port = static_cast<Port>(line / 16);
+  if (mSink && port != Port::Nowhere)
+    mSink->send({mOffset, static_cast<uint8_t>(status | line % 16), static_cast<uint8_t>(data1),
+                 static_cast<uint8_t>(data2), port});
 }
 
 }  // namespace spacemin

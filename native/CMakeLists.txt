@@ -15,7 +15,21 @@ endif()
 
 include(cmake/Dependencies.cmake)
 
-# --- What doesn't need a plugin host: music, hands and the camera ---
+# The app has the same file in it already, from iPlug2, and then takes nothing from this one.
+add_library(rtmidi STATIC ${sdks}/RTMidi/RtMidi.cpp)
+target_include_directories(rtmidi SYSTEM PUBLIC ${sdks}/RTMidi)
+if(WIN32)
+  target_compile_definitions(rtmidi PRIVATE __WINDOWS_MM__)
+  target_link_libraries(rtmidi PUBLIC winmm)
+elseif(APPLE)
+  target_compile_definitions(rtmidi PRIVATE __MACOSX_CORE__)
+  target_link_libraries(rtmidi PUBLIC "-framework CoreMIDI" "-framework CoreAudio" "-framework CoreFoundation")
+else()
+  target_compile_definitions(rtmidi PRIVATE __LINUX_ALSA__)
+  target_link_libraries(rtmidi PUBLIC asound)
+endif()
+
+# --- What doesn't need a plugin host: music, hands, the camera and MIDI ports ---
 
 add_library(spacemin-core STATIC
   src/engine/ChordPlayer.cpp
@@ -24,11 +38,13 @@ add_library(spacemin-core STATIC
   src/engine/Harmony.cpp
   src/engine/MidiOut.cpp
   src/engine/Music.cpp
+  src/midi/MidiDevices.cpp
+  src/midi/SystemPort.cpp
   src/tracking/CameraTracker.cpp
   src/tracking/HandTracker.cpp
   src/tracking/Models.cpp
 )
-target_link_libraries(spacemin-core PUBLIC ncnn)
+target_link_libraries(spacemin-core PUBLIC ncnn rtmidi)
 if(WIN32)
   target_sources(spacemin-core PRIVATE src/tracking/CameraWindows.cpp)
   target_compile_definitions(spacemin-core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -53,6 +69,10 @@ enable_testing()
 add_executable(engine-test tests/engine_test.cpp)
 target_link_libraries(engine-test PRIVATE spacemin-core)
 add_test(NAME engine COMMAND engine-test)
+
+add_executable(midi-test tests/midi_test.cpp)
+target_link_libraries(midi-test PRIVATE spacemin-core)
+add_test(NAME midi COMMAND midi-test)
 
 add_executable(tracking-test tests/tracking_test.cpp ${MODELS_RC})
 target_include_directories(tracking-test PRIVATE ${stb_SOURCE_DIR})

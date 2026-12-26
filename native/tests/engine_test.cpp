@@ -56,6 +56,7 @@ struct Rig : MidiSink {
   struct Sent {
     long time;
     int status, channel, data1, data2;
+    Port port;
   };
   static constexpr double kRate = 48000;
   Engine engine;
@@ -70,7 +71,7 @@ struct Rig : MidiSink {
   void send(const MidiEvent& e) override {
     CHECK(e.offset >= 0 && e.offset < block);
     CHECK(sent.empty() || time + e.offset >= sent.back().time);
-    sent.push_back({time + e.offset, e.status & 0xF0, e.status & 0x0F, e.data1, e.data2});
+    sent.push_back({time + e.offset, e.status & 0xF0, e.status & 0x0F, e.data1, e.data2, e.port});
   }
   void run(double seconds) {
     for (const long end = time + static_cast<long>(seconds * kRate); time < end; time += block) {
@@ -359,16 +360,16 @@ TEST("the theremin glides with pitch bend, and takes a new note when the bend ru
   Rig r;
   r.pitchHand(60);
   r.run(0.1);
-  CHECK(r.of(0x90, 0).size() == 1 && r.of(0x90, 0)[0].data1 == 60);
+  CHECK(r.of(0x90, 1).size() == 1 && r.of(0x90, 1)[0].data1 == 60);
   r.pitchHand(61);
   r.run(0.3);
-  CHECK(r.of(0x90, 0).size() == 1);
-  const auto bends = r.of(0xE0, 0);
+  CHECK(r.of(0x90, 1).size() == 1);
+  const auto bends = r.of(0xE0, 1);
   // One semitone of two is half the way up.
   CHECK_NEAR(bends.back().data1 + bends.back().data2 * 128, 8192 + 4096, 8);
   r.pitchHand(67);
   r.run(0.3);
-  CHECK(r.of(0x90, 0).size() > 1 && r.held() == 1);
+  CHECK(r.of(0x90, 1).size() > 1 && r.held() == 1);
   r.hands = {};
   r.run(0.2);
   CHECK(r.held() == 0);
@@ -384,11 +385,11 @@ TEST("pulled to a scale, the theremin plays notes, and doesn't flutter between t
     r.pitchHand(i % 2 ? 61.1 : 60.95);
     r.run(0.02);
   }
-  CHECK(r.of(0x90, 0).size() == 1);
+  CHECK(r.of(0x90, 1).size() == 1);
   r.pitchHand(61.6);
   r.run(0.1);
-  CHECK(r.of(0x90, 0).size() == 2 && r.of(0x90, 0)[1].data1 == 62);
-  CHECK(r.of(0xE0, 0).empty() && r.held() == 1);
+  CHECK(r.of(0x90, 1).size() == 2 && r.of(0x90, 1)[1].data1 == 62);
+  CHECK(r.of(0xE0, 1).empty() && r.held() == 1);
 })
 
 TEST("the volume hand steers a controller, which is put back when the hands are gone", {
@@ -399,13 +400,13 @@ TEST("the volume hand steers a controller, which is put back when the hands are 
   r.run(0.3);
   // It is turned down before the first note, not after.
   CHECK(r.sent[0].status == 0xB0 && r.sent[0].data1 == 11 && r.sent[0].data2 < 20);
-  CHECK(r.of(0xB0, 0).back().data2 == 127);
+  CHECK(r.of(0xB0, 1).back().data2 == 127);
   r.hands.volume.points = pointerHand({kVolumeLoop.x - 0.05, r.pose.y + 0.05, r.pose.z}, 1, false);
   r.run(0.3);
-  CHECK(r.held() == 0 && r.of(0xB0, 0).back().data2 < 5);
+  CHECK(r.held() == 0 && r.of(0xB0, 1).back().data2 < 5);
   r.hands = {};
   r.run(3);
-  CHECK(r.of(0xB0, 0).back().data1 == 11 && r.of(0xB0, 0).back().data2 == 127);
+  CHECK(r.of(0xB0, 1).back().data1 == 11 && r.of(0xB0, 1).back().data2 == 127);
 })
 
 TEST("while the host plays, notes land on its beats to the sample", {
@@ -420,7 +421,7 @@ TEST("while the host plays, notes land on its beats to the sample", {
     CHECK(r.sent.empty());
     r.pitchHand(64);
     r.run(1);
-    const auto chord = r.of(0x90, 1), lead = r.of(0x90, 0);
+    const auto chord = r.of(0x90, 2), lead = r.of(0x90, 1);
     CHECK(chord.size() == 4 && lead.size() == 1);
     // At 120 a beat is 24000 samples: the lead comes at 8.5 and the chord at 9.
     CHECK_NEAR(lead[0].time, 0.2 * 24000, 1);
@@ -437,7 +438,7 @@ TEST("a hand that is there when the song starts plays from its first beat", {
   r.transport.tempo = 120;
   r.transport.playing = true;
   r.run(0.1);
-  CHECK(r.of(0x90, 1).size() == 4 && r.of(0x90, 1)[0].time == 0);
+  CHECK(r.of(0x90, 2).size() == 4 && r.of(0x90, 2)[0].time == 0);
 })
 
 TEST("a riff goes on when the song loops", {
@@ -451,7 +452,7 @@ TEST("a riff goes on when the song loops", {
   r.run(1);
   r.transport.position = 0;
   r.run(2);
-  const auto notes = r.of(0x90, 2);
+  const auto notes = r.of(0x90, 0);
   // Two notes a beat, four beats and then two more seconds of them.
   CHECK(notes.size() >= 11 && notes.size() <= 13);
   for (size_t i = 1; i < notes.size(); i++) CHECK_NEAR(notes[i].time - notes[i - 1].time, 12000, 600);
@@ -467,20 +468,77 @@ TEST("release lets go of everything, also of notes on a channel that was changed
   r.engine.release();
   r.hands = {};
   r.run(0.1);
-  CHECK(r.held() == 0 && r.of(0x80, 1).size() == 4);
+  CHECK(r.held() == 0 && r.of(0x80, 2).size() == 4);
 })
 
 TEST("voices on one channel share a note until both let go", {
   Rig r;
   MidiOut out;
   out.at(r, 0);
-  out.setChannel(Voice::Chord, 0);
+  out.route(Voice::Chord, Port::First, 0);
   out.noteOn(60, 1, Voice::Lead);
   out.noteOn(60, 1, Voice::Chord);
   out.noteOff(60, Voice::Lead);
   CHECK(r.sent.size() == 1);
   out.noteOff(60, Voice::Chord);
   CHECK(r.sent.size() == 2);
+})
+
+TEST("each hand has a port of its own", {
+  Rig r;
+  r.s.chordsOn = true;
+  r.pitchHand(64);
+  r.hands.volume.present = true;
+  r.hands.volume.touch = true;
+  r.hands.volume.points = pointerHand({kVolumeLoop.x, r.pose.y + 0.1, r.pose.z}, 1, false);
+  r.hands.volume.pinch = 1;
+  r.run(1);
+  CHECK(!r.of(0x90, 0).empty() && !r.of(0x90, 1).empty() && !r.of(0x90, 2).empty());
+  CHECK(r.of(0xB0, 0).back().data1 == 1 && r.of(0xB0, 0).back().data2 == 127);
+  for (const auto& e : r.sent) CHECK(e.port == (e.channel == 0 ? Port::First : Port::Second));
+})
+
+TEST("the volume hand steers its own port as well as the theremin's volume", {
+  Rig r;
+  r.pitchHand(60);
+  r.hands.volume.present = true;
+  r.hands.volume.points = pointerHand({kVolumeLoop.x - 0.05, r.pose.y + 0.05, r.pose.z}, 1, false);
+  r.run(0.3);
+  CHECK(r.of(0xB0, 0).back().data1 == 11 && r.of(0xB0, 0).back().data2 < 5);
+  // Without the theremin's hand it still does.
+  r.hands.pitch = {};
+  r.hands.volume.points = pointerHand({kVolumeLoop.x - 0.05, r.pose.y + 0.35, r.pose.z}, 1, false);
+  r.run(0.3);
+  CHECK(r.of(0xB0, 0).back().data2 == 127);
+})
+
+TEST("the same channel on two ports is two channels", {
+  Rig r;
+  MidiOut out;
+  out.at(r, 0);
+  out.route(Voice::Lead, Port::First, 0);
+  out.route(Voice::Melody, Port::Second, 0);
+  out.noteOn(60, 1, Voice::Lead);
+  out.noteOn(60, 1, Voice::Melody);
+  out.noteOff(60, Voice::Lead);
+  CHECK(r.sent.size() == 3 && r.sent[2].status == 0x80 && r.sent[2].port == Port::First);
+})
+
+TEST("a hand that is moved to another port is let go on the old one, and one sent nowhere is silent", {
+  Rig r;
+  r.pitchHand(60);
+  r.run(0.1);
+  r.s.pitchPort = Port::First;
+  r.run(0.1);
+  const auto on = r.of(0x90, 1), off = r.of(0x80, 1);
+  CHECK(on.size() == 2 && off.size() == 1);
+  CHECK(off[0].port == Port::Second && on[1].port == Port::First);
+  r.s.pitchPort = Port::Nowhere;
+  r.run(0.1);
+  CHECK(r.held() == 0);
+  const size_t before = r.sent.size();
+  r.run(0.5);
+  CHECK(r.sent.size() == before);
 })
 
 int main() { return runTests(); }

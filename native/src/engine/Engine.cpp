@@ -47,9 +47,11 @@ void Engine::process(int frames, double sampleRate, const Hands& hands, const In
                      const Transport& transport, MidiSink& sink) {
   mOut.at(sink, 0);
   if (mRelease.exchange(false)) letGo();
-  mOut.setChannel(Voice::Lead, s.leadChannel);
-  mOut.setChannel(Voice::Chord, s.chordChannel);
-  mOut.setChannel(Voice::Melody, s.melodyChannel);
+  bool moved = mOut.route(Voice::Lead, s.pitchPort, s.leadChannel);
+  moved |= mOut.route(Voice::Chord, s.pitchPort, s.chordChannel);
+  moved |= mOut.route(Voice::Melody, s.volumePort, s.melodyChannel);
+  // Nothing is left sounding, bent or turned down where nobody plays any more.
+  if (moved) letGo();
 
   Beat time;
   int meter = s.meter;
@@ -106,7 +108,7 @@ void Engine::step(const Beat& time, const Hands& hands, const InstrumentPose& po
   }
 
   playLead(time.seconds, reading, s);
-  sendControllers(time.seconds, hands, s);
+  sendControllers(time.seconds, hands, reading, s);
 
   mNow.chords = s.chordsOn;
   mNow.degree = mChords.degree();
@@ -180,7 +182,7 @@ void Engine::playLead(double seconds, const Reading& reading, const Settings& s)
   const bool held = mLeadNote >= 0;
   if (target > (held ? kNoteOff : kNoteOn)) {
     // The volume is there before the note is.
-    if (!held) mOut.control(s.volumeController, mGain);
+    if (!held) mOut.control(s.volumeController, mGain, Voice::Lead);
     const double level = s.leadLevel / 100 * (s.volumeController == Controller::None ? reading.volume : 1);
     const LeadRules rules = leadRules(s, mChords.degree());
     int nearest = nearestNote(raw, rules.notes);
@@ -193,7 +195,7 @@ void Engine::playLead(double seconds, const Reading& reading, const Settings& s)
     const int moved = stepInSet(nearest, rules.notes, shift);
     if (rules.stepped) {
       mPitch = moved;
-      mOut.bend(0);
+      mOut.bend(0, Voice::Lead);
       setLeadNote(moved, level);
     } else {
       // Out of silence a note starts where the hand is, instead of sliding there.
@@ -203,7 +205,7 @@ void Engine::playLead(double seconds, const Reading& reading, const Settings& s)
       const int note = within ? mLeadNote : static_cast<int>(std::lround(mPitch));
       // Let go first, so the old note doesn't jump with the bend of the new one.
       if (!within) setLeadNote(-1, 0);
-      mOut.bend((mPitch - note) / s.bendRange);
+      mOut.bend((mPitch - note) / s.bendRange, Voice::Lead);
       setLeadNote(note, level);
     }
   } else {
@@ -223,7 +225,7 @@ void Engine::setLeadNote(int note, double level) {
   mLeadNote = note;
 }
 
-void Engine::sendControllers(double seconds, const Hands& hands, const Settings& s) {
+void Engine::sendControllers(double seconds, const Hands& hands, const Reading& reading, const Settings& s) {
   if (s.volumeController != mVolumeController) {
     mOut.restControllers();
     mVolumeController = s.volumeController;
@@ -235,16 +237,25 @@ void Engine::sendControllers(double seconds, const Hands& hands, const Settings&
   if (mSinceControllers < kControllerStep) return;
   mSinceControllers = 0;
   const double amount = s.gestureAmount / 100;
-  // Two that steer the same controller would fight over it: the later one has it.
-  std::array<double, static_cast<int>(Controller::Count)> values;
-  values.fill(-1);
-  const auto set = [&](Controller controller, double value) { values[static_cast<int>(controller)] = value; };
-  set(s.tiltPitch, hands.pitch.present ? tiltOf(hands.pitch.points) * amount : 0);
-  set(s.pinchPitch, hands.pitch.pinch * amount);
-  set(s.pinchVolume, hands.volume.pinch * amount);
-  set(s.volumeController, mGain);
-  for (int c = 1; c < static_cast<int>(Controller::Count); c++)
-    if (values[c] >= 0) mOut.control(static_cast<Controller>(c), values[c]);
+  // Two that steer the same controller in one place would fight over it: the later one has it.
+  using Values = std::array<double, static_cast<int>(Controller::Count)>;
+  Values pitchHand, volumeHand;
+  pitchHand.fill(-1);
+  volumeHand.fill(-1);
+  const auto set = [](Values& values, Controller controller, double value) { values[static_cast<int>(controller)] = value; };
+  Values& other = mOut.sameRoute(Voice::Lead, Voice::Melody) ? pitchHand : volumeHand;
+  // The volume hand steers its own port too, so it can turn up something else. Not while its fingers
+  // play: they would be turned down with it.
+  if (!(s.chordsOn && s.fingerMelodies)) set(other, s.volumeController, reading.volume);
+  set(pitchHand, s.tiltPitch, hands.pitch.present ? tiltOf(hands.pitch.points) * amount : 0);
+  set(pitchHand, s.pinchPitch, hands.pitch.pinch * amount);
+  set(other, s.pinchVolume, hands.volume.pinch * amount);
+  set(pitchHand, s.volumeController, mGain);
+  for (int c = 1; c < static_cast<int>(Controller::Count); c++) {
+    const auto controller = static_cast<Controller>(c);
+    if (pitchHand[c] >= 0) mOut.control(controller, pitchHand[c], Voice::Lead);
+    if (volumeHand[c] >= 0) mOut.control(controller, volumeHand[c], Voice::Melody);
+  }
 }
 
 void Engine::letGo() {

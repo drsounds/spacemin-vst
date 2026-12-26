@@ -3,6 +3,7 @@
 #include "IPlug_include_in_plug_hdr.h"
 
 #include "../engine/Engine.h"
+#include "../midi/SystemPort.h"
 #include "../tracking/CameraTracker.h"
 #include "Params.h"
 
@@ -16,6 +17,11 @@ public:
   void turnCameraOff() { mTracker.turnOff(); }
   const std::string& cameraId() const { return mCameraId; }
   void chooseCamera(const std::string& id);
+
+  /** The system's MIDI port that a hand plays instead of the plugin's own output. No name for none. */
+  std::string systemPort(bool rightHand) const { return port(rightHand).name(); }
+  bool systemPortReady(bool rightHand) const { return port(rightHand).ready(); }
+  void chooseSystemPort(bool rightHand, const std::string& name);
 
   spacemin::CameraTracker& tracker() { return mTracker; }
   spacemin::Engine& engine() { return mEngine; }
@@ -36,14 +42,18 @@ private:
   class Output final : public spacemin::MidiSink {
   public:
     explicit Output(Spacemin& plugin) : mPlugin(plugin) {}
-    void send(const spacemin::MidiEvent& e) override {
-      mPlugin.SendMidiMsg(iplug::IMidiMsg(e.offset, e.status, e.data1, e.data2));
-    }
+    void send(const spacemin::MidiEvent& e) override;
 
   private:
     Spacemin& mPlugin;
   };
 
+  const spacemin::SystemPort& port(bool rightHand) const { return rightHand ? mRightPort : mLeftPort; }
+  spacemin::Port routeOf(bool rightHand) const;
+
+  spacemin::SystemPort mLeftPort, mRightPort;
+  /** When the block that is played now begins. */
+  spacemin::SystemPort::Clock::time_point mBlockTime;
   Output mOutput{*this};
   spacemin::Engine mEngine;
   spacemin::CameraTracker mTracker;

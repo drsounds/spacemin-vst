@@ -37,14 +37,29 @@ which every ordinary Windows PC has.
 Hosts that don't take MIDI from plugins can use the app: it sends to a MIDI port, such as one made
 by [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html), chosen under **File → Preferences**.
 
-| What | Channel | |
-| --- | --- | --- |
-| Theremin | 1 | The hand by the rod. Glides with pitch bend, or plays separate notes when the pitch is pulled to a scale or chord |
-| Chords | 2 | With **Play chords** on: the hand by the rod plays them, and its gesture goes on to the next |
-| Melodies | 3 | The fingers of the other hand, with or without riffs |
+### A port for each hand
 
-The other hand is the volume (expression, CC 11) while it isn't playing melodies. Pinching and
-tilting can send other controllers. Set the synthesizer's pitch bend range to the one under **MIDI**.
+The plugin has two MIDI outputs, so each hand can play an instrument of its own. Left and right are
+your real hands: they change places with **Left-handed**, and when the picture isn't mirrored.
+
+| What | Output | Channel | |
+| --- | --- | --- | --- |
+| Left hand | 1, Left hand | 1 | Its height is a controller (expression, CC 11) and its pinch another (mod wheel, CC 1). With **Play chords** on, its fingers play melodies instead of volume |
+| Theremin | 2, Right hand | 2 | The hand by the rod. Glides with pitch bend, or plays separate notes when the pitch is pulled to a scale or chord. The left hand's height is its volume too |
+| Chords | 2, Right hand | 3 | With **Play chords** on: the hand by the rod plays them, and its gesture goes on to the next |
+
+The channels can be changed under **MIDI**. Set the synthesizer's pitch bend range to the one there.
+
+Many DAWs only take one MIDI output from a plugin, and some put all its channels together. There:
+
+- **A Windows port for each hand** works in every DAW that takes MIDI from a keyboard. Make two ports
+  in loopMIDI, choose them for **Left hand** and **Right hand** under **MIDI**, and use each as the
+  MIDI input of a track. That hand then goes past the DAW, so it is played as it comes and isn't
+  part of a rendering.
+- **One output, separate channels**: set **MIDI outputs** to **both hands on the first**, and let each
+  track listen to its own channel. For DAWs that keep a plugin's channels apart.
+
+A VST 3 host that turns on only the first output gets both hands there by itself.
 
 **In time.** With **Play chords** on, new chords wait for the next beat or bar, and melodies and the
 theremin's own note for the next half beat, beat or bar. The beats are the host's while it plays;
@@ -66,7 +81,9 @@ It also builds on Linux, to work on it there. That has no camera: `SPACEMIN_FILM
 use instead, see `src/tracking/CameraFilm.cpp`.
 
 - `src/engine`: hands to MIDI. No plugin, camera or interface in it.
+- `src/midi`: the system's MIDI ports.
 - `src/tracking`: the camera and the hand model.
 - `src/plugin`, `src/ui`: the iPlug2 plugin and what it draws.
+- `cmake/PatchIPlug.cmake`: gives iPlug2 its second MIDI output.
 - `models`: made from the web app's `hand_landmarker.task` by `tools/convert_models.py`.
 - `resources/licenses`: the licences of what is built in.
