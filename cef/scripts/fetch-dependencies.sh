@@ -38,7 +38,7 @@ package() {
   curl -fsSL --retry 3 -o "$1.zip" \
     "https://api.nuget.org/v3-flatcontainer/$2/$CEF/$2.$CEF.nupkg"
   echo "$3  $1.zip" | sha256sum -c --quiet
-  unzip -q "$1.zip" -d "$1"
+  (cd "$1" && cmake -E tar xf "../$1.zip")
   rm "$1.zip"
   touch "$1/.fetched-$3"
 }
