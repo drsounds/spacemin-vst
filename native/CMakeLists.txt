@@ -83,6 +83,10 @@ if(SPACEMIN_PLUGIN)
       resources/fonts/BarlowCondensed-SemiBold.ttf
     LINK spacemin-core
   )
+  # They share a name, so their import libraries would overwrite each other in a parallel build.
+  foreach(format vst3 clap)
+    set_target_properties(${PROJECT_NAME}-${format} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/${format})
+  endforeach()
   if(NOT WIN32)
     # The app's windows and menu elsewhere, for working on the plugin there: those of an example do.
     foreach(file main.rc_mac_dlg main.rc_mac_menu)
