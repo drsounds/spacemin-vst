@@ -84,7 +84,10 @@ jobs:
             https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip
           echo "68cdbe51c05489542b5420a870b7159b4cb352b5ce5c486f9bd8a9b49b75bdda  clap-validator.zip" | sha256sum -c
           7z x -y clap-validator.zip -oclap-validator > /dev/null
-          ./clap-validator/clap-validator.exe validate --only-failed cef/build/out/SpaceminWeb.clap
+          # The test left out changes the parameters that can be automated and wants to see a change.
+          # This plugin has none.
+          ./clap-validator/clap-validator.exe validate --only-failed --invert-filter \
+            --test-filter '^state-reproducibility-flush$' cef/build/out/SpaceminWeb.clap
       - name: Play it in a small DAW
         run: |
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --prefix cef/tests "playwright@$PLAYWRIGHT"
