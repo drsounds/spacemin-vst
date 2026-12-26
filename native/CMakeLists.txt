@@ -31,7 +31,7 @@ add_library(spacemin-core STATIC
 target_link_libraries(spacemin-core PUBLIC ncnn)
 if(WIN32)
   target_sources(spacemin-core PRIVATE src/tracking/CameraWindows.cpp)
-  target_compile_definitions(spacemin-core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_compile_definitions(spacemin-core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(spacemin-core PUBLIC mf mfplat mfreadwrite mfuuid ole32 shell32 delayimp)
   target_link_options(spacemin-core INTERFACE /DELAYLOAD:mf.dll /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
   set(MODELS_RC resources/models.rc)
