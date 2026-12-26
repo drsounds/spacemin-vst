@@ -230,12 +230,15 @@ async function test() {
   const start = second.getByRole("button", { name: "Play with camera" });
   await start.waitFor();
   await start.click();
-  await until("camera picture", () =>
+  await second.getByRole("button", { name: "Turn camera off" }).waitFor();
+  await until("hand model", () =>
     second.evaluate(() =>
-      [...document.querySelectorAll("video")].some((v) => v.videoWidth > 0 && !v.paused),
+      performance
+        .getEntriesByType("resource")
+        .some((r) => r.name.endsWith("/hand_landmarker.task") && r.responseEnd > 0),
     ),
   );
-  await until("a model that is ready", () => second.getByTestId("note").isVisible());
+  await second.getByText("Hold both hands up to the camera").waitFor();
   await wait(1500);
   screen("5-camera");
 
