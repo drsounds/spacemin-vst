@@ -28,10 +28,19 @@ constexpr double kFrameRate = 30;
 
 constexpr DWORD kVideo = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
 
+/**
+ * Some editions of Windows come without Media Foundation. Its libraries are only loaded when they
+ * are first used (see CMakeLists.txt), so the plugin still opens there.
+ */
+bool installed() {
+  static const bool all = LoadLibraryW(L"mfplat.dll") && LoadLibraryW(L"mf.dll") && LoadLibraryW(L"mfreadwrite.dll");
+  return all;
+}
+
 /** COM and Media Foundation, for as long as they are used. Both count their users. */
 struct MediaFoundation {
   const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  const HRESULT mf = MFStartup(MF_VERSION, MFSTARTUP_LITE);
+  const HRESULT mf = installed() ? MFStartup(MF_VERSION, MFSTARTUP_LITE) : E_NOTIMPL;
   ~MediaFoundation() {
     if (SUCCEEDED(mf)) MFShutdown();
     if (SUCCEEDED(com)) CoUninitialize();
@@ -271,7 +280,7 @@ std::vector<CameraInfo> Camera::list() {
   const MediaFoundation started;
   std::vector<ComPtr<IMFActivate>> devices;
   std::vector<CameraInfo> out;
-  if (FAILED(findDevices(devices))) return out;
+  if (FAILED(started.mf) || FAILED(findDevices(devices))) return out;
   for (const auto& device : devices)
     out.push_back({attribute(device.Get(), MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK),
                    attribute(device.Get(), MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME)});
@@ -293,7 +302,7 @@ std::unique_ptr<Camera> openFilm(const std::wstring& path, CameraProblem& proble
   ComPtr<IUnknown> object;
   ComPtr<IMFMediaSource> source;
   MF_OBJECT_TYPE type = MF_OBJECT_INVALID;
-  if (FAILED(MFCreateSourceResolver(&resolver))) return nullptr;
+  if (FAILED(started.mf) || FAILED(MFCreateSourceResolver(&resolver))) return nullptr;
   if (FAILED(resolver->CreateObjectFromURL(path.c_str(), MF_RESOLUTION_MEDIASOURCE, nullptr, &type, &object))) return nullptr;
   if (FAILED(object.As(&source))) return nullptr;
   return openSource(source.Get(), problem);
@@ -303,7 +312,7 @@ std::unique_ptr<Camera> Camera::open(const std::string& id, CameraProblem& probl
   const MediaFoundation started;
   problem = CameraProblem::Failed;
   std::vector<ComPtr<IMFActivate>> devices;
-  if (FAILED(findDevices(devices))) return nullptr;
+  if (FAILED(started.mf) || FAILED(findDevices(devices))) return nullptr;
   if (devices.empty()) {
     problem = CameraProblem::Missing;
     return nullptr;

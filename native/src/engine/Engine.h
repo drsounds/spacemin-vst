@@ -46,6 +46,11 @@ public:
 
   /** Lets go of everything at the start of the next block. */
   void release() { mRelease = true; }
+  /** Lets go of everything now, on the audio thread. */
+  void releaseTo(MidiSink& sink) {
+    mOut.at(sink, 0);
+    letGo();
+  }
   /** Asks for the next chord, from any thread. */
   void nextChord() { mNextChord = true; }
 
