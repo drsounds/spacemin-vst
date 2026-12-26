@@ -108,7 +108,6 @@ jobs:
           $colours = @{}
           for ($x = 0; $x -lt $picture.Width; $x += 7) { for ($y = 0; $y -lt $picture.Height; $y += 7) { $colours[$picture.GetPixel($x, $y).ToArgb()] = 1 } }
           "$($picture.Width) x $($picture.Height), $($colours.Count) colours"
-          $picture.Save("$PWD\s.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg); "JPEG:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\s.jpg")) # to look at once
           if ($colours.Count -lt 50) { throw "The window is empty" }
 
       - uses: actions/upload-artifact@v7
