@@ -1,0 +1,16 @@
+Spacemin Web: play your DAW with your hands in the air, in front of the camera.
+For 64-bit Windows 10 and 11.
+
+1. Copy the whole folder SpaceminWeb.vst3 to
+   C:\Program Files\Common Files\VST3
+2. If your DAW uses CLAP plugins, copy SpaceminWeb.clap to
+   C:\Program Files\Common Files\CLAP
+   It uses the web app inside SpaceminWeb.vst3, so copy that one too.
+3. Let your DAW look for new plugins.
+4. Load Spacemin Web on an instrument track, and send that track's MIDI to the instrument you want
+   to play.
+
+If Windows blocked the zip file, right-click it before unpacking, choose Properties, and tick
+Unblock.
+
+The licences of what it is made with are in SpaceminWeb.vst3\Contents\Resources\Licenses.
