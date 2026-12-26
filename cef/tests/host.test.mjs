@@ -177,15 +177,16 @@ async function test() {
   await until("settings from the project", async () => (await settingsOf(page)).chordsOn, 10);
   await wait(500);
   host.take();
-  await play(page, 2500);
+  // Two bars: the first chord, and the one for where the hand has moved to.
+  await play(page, 4500);
   screen("3-chords");
   await page.mouse.up();
   await wait(1500);
   midi = host.take();
   const chords = midi.filter(([status]) => status === 0x94);
-  assert(chords.length >= 6, "chords on channel 5");
-  console.log("  chord notes at", chords.map(([, , , at]) => at).join(", "));
-  for (const [, , , at] of chords.slice(3))
+  console.log("  notes on channel 5:", chords.map(([, note, , at]) => `${note} at ${at}`).join(", "));
+  assert(chords.length >= 6, "two chords on channel 5");
+  for (const [, , , at] of chords)
     assert(Math.abs(at - Math.round(at)) < 0.001, `on a beat, not at ${at}`);
   assert.deepEqual(hanging(midi), []);
 
