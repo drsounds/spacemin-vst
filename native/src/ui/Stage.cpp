@@ -190,13 +190,14 @@ void StageControl::drawInstrument(IGraphics& g) {
 }
 
 void StageControl::drawGuide(IGraphics& g) {
-  const double low = std::min(value(kTuningLow), value(kTuningHigh)), high = std::max(value(kTuningLow), value(kTuningHigh));
-  const NoteSet notes = scaleNotes(static_cast<Scale>(mPlugin.GetParam(kTuningScale)->Int()), mPlugin.GetParam(kTuningRoot)->Int());
+  const Settings s = readSettings(mPlugin);
+  const double low = std::min(s.tuningLow, s.tuningHigh), high = std::max(s.tuningLow, s.tuningHigh);
+  const NoteSet notes = scaleNotes(s.tuningScale, s.tuningRoot);
   const double base = kPitchRod.bottom + 0.004;
   for (int note = static_cast<int>(std::ceil(low)); note <= high; note++) {
     if (nearestNote(note, notes) != note) continue;
     const bool root = mod(note - notes.root, 12) == 0;
-    const double x = kPitchRod.x - distanceOfNote(note, value(kPitchReach) / 100, low, high);
+    const double x = kPitchRod.x - distanceOfNote(note, s.pitchReach / 100, low, high);
     line(g, onInstrument({x, base, 0}), onInstrument({x, base + (root ? 0.05 : 0.022), 0}), IColor(root ? 200 : 130, 255, 217, 184),
          root ? 1.8f : 1.2f);
     if (!root) continue;

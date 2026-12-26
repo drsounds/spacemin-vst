@@ -103,6 +103,8 @@ RowControl::RowControl(const IRECT& bounds, int param) : IControl(bounds, param)
 }
 
 RowControl::Kind RowControl::kind() const {
+  // Notes are a choice, but a long one: dragging is quicker.
+  if (GetParamIdx() == kTuningLow || GetParamIdx() == kTuningHigh) return Kind::Number;
   switch (GetParam()->Type()) {
     case iplug::IParam::kTypeBool: return Kind::Switch;
     case iplug::IParam::kTypeEnum: return Kind::Choice;

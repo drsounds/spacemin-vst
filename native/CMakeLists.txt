@@ -91,3 +91,29 @@ if(SPACEMIN_PLUGIN)
     target_include_directories(${PROJECT_NAME}-app PRIVATE ${CMAKE_BINARY_DIR}/app)
   endif()
 endif()
+
+# --- What is handed out: cmake --install <build> --prefix <folder> ---
+
+if(SPACEMIN_PLUGIN)
+  install(DIRECTORY ${CMAKE_BINARY_DIR}/out/${PROJECT_NAME}.vst3 DESTINATION . USE_SOURCE_PERMISSIONS)
+  install(PROGRAMS ${CMAKE_BINARY_DIR}/out/${PROJECT_NAME}.clap DESTINATION .)
+  install(PROGRAMS $<TARGET_FILE:${PROJECT_NAME}-app> DESTINATION .)
+  install(FILES installer/README.txt DESTINATION .)
+  install(FILES resources/licenses/THIRD-PARTY.txt DESTINATION licenses)
+  install(FILES resources/fonts/OFL.txt DESTINATION licenses RENAME BarlowCondensed.txt)
+  install(FILES resources/licenses/Apache-2.0.txt DESTINATION licenses RENAME MediaPipe.txt)
+  foreach(pair
+      "iPlug2|${IPLUG2_DIR}/LICENSE.txt"
+      "NanoVG|${IPLUG2_DIR}/Dependencies/IGraphics/NanoVG/LICENSE.txt"
+      "NanoSVG|${IPLUG2_DIR}/Dependencies/IGraphics/NanoSVG/LICENSE.txt"
+      "RtAudio|${IPLUG2_DIR}/Dependencies/IPlug/RTAudio/LICENSE"
+      "VST3-SDK|${sdks}/VST3_SDK/pluginterfaces/LICENSE.txt"
+      "CLAP|${sdks}/CLAP_SDK/LICENSE"
+      "CLAP-helpers|${sdks}/CLAP_HELPERS/LICENSE"
+      "ncnn|${ncnn_SOURCE_DIR}/LICENSE.txt")
+    string(REPLACE "|" ";" pair "${pair}")
+    list(GET pair 0 name)
+    list(GET pair 1 file)
+    install(FILES ${file} DESTINATION licenses RENAME ${name}.txt)
+  endforeach()
+endif()

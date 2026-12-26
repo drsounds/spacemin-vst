@@ -5,6 +5,13 @@ namespace spacemin {
 using iplug::IParam;
 using iplug::IPluginBase;
 
+namespace {
+
+/** Where the two ends of the range begin; the parameters count from there. */
+constexpr int kLowestLow = 24, kLowestHigh = 36;
+
+}  // namespace
+
 void defineParams(IPluginBase& plugin) {
   const Settings s;
   const CameraTracker::Options camera;
@@ -20,9 +27,11 @@ void defineParams(IPluginBase& plugin) {
   const auto choice = [&](int param, const char* name, auto value, std::initializer_list<const char*> options) {
     plugin.GetParam(param)->InitEnum(name, static_cast<int>(value), options, 0, group);
   };
+  // A choice among named notes, so hosts can read the names back.
   const auto note = [&](int param, const char* name, double value, int low, int high) {
-    plugin.GetParam(param)->InitDouble(name, value, low, high, 1, "", 0, group, IParam::ShapeLinear(), IParam::kUnitMIDINote,
-                                       [](double v, WDL_String& text) { text.Set(noteName(v).c_str()); });
+    IParam* made = plugin.GetParam(param);
+    made->InitEnum(name, static_cast<int>(value) - low, high - low + 1, "", 0, group);
+    for (int n = low; n <= high; n++) made->SetDisplayText(n - low, noteName(n).c_str());
   };
   const auto root = [&](int param, const char* name, int value) {
     choice(param, name, value, {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"});
@@ -45,7 +54,7 @@ void defineParams(IPluginBase& plugin) {
   percent(kDepthInfluence, "Depth", s.depthInfluence);
   choice(kNoVolumeHand, "Without volume hand", s.noVolumeHand, {"full volume", "keep last volume", "silence"});
   toggle(kPinchToPlay, "Pinch to play", s.pinchToPlay);
-  percent(kLeadLevel, "Velocity", s.leadLevel);
+  percent(kLeadLevel, "Theremin velocity", s.leadLevel);
   toggle(kLeftHanded, "Left-handed", camera.pose.leftHanded);
   percent(kInstrumentX, "Sideways", camera.pose.x, -100);
   percent(kInstrumentY, "Height", camera.pose.y, -100);
@@ -55,8 +64,8 @@ void defineParams(IPluginBase& plugin) {
   toggle(kInstrumentVisible, "Show instrument", true);
 
   group = "Tuning";
-  note(kTuningLow, "Lowest note", s.tuningLow, 24, 96);
-  note(kTuningHigh, "Highest note", s.tuningHigh, 36, 108);
+  note(kTuningLow, "Lowest note", s.tuningLow, kLowestLow, 96);
+  note(kTuningHigh, "Highest note", s.tuningHigh, kLowestHigh, 108);
   choice(kTuningScale, "Scale", s.tuningScale,
          {"chromatic", "major", "minor", "harmonic minor", "major pentatonic", "minor pentatonic", "blues", "whole tone"});
   root(kTuningRoot, "Root note", s.tuningRoot);
@@ -155,8 +164,8 @@ Settings readSettings(const IPluginBase& plugin) {
   s.pinchToPlay = on(kPinchToPlay);
   s.leadLevel = value(kLeadLevel);
 
-  s.tuningLow = value(kTuningLow);
-  s.tuningHigh = value(kTuningHigh);
+  s.tuningLow = kLowestLow + value(kTuningLow);
+  s.tuningHigh = kLowestHigh + value(kTuningHigh);
   choose(kTuningScale, s.tuningScale);
   s.tuningRoot = whole(kTuningRoot);
   s.tuningCorrection = value(kTuningCorrection);
