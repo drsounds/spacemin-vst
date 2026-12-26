@@ -25,8 +25,10 @@ SpaceminWeb::SpaceminWeb(const iplug::InstanceInfo& info)
 }
 
 auto SpaceminWeb::sender() {
-  return [this](int offset, uint8_t status, uint8_t data1, uint8_t data2) {
-    SendMidiMsg(iplug::IMidiMsg(offset, status, data1, data2));
+  return [this](int port, int offset, uint8_t status, uint8_t data1, uint8_t data2) {
+    iplug::IMidiMsg message(offset, status, data1, data2);
+    message.mPort = static_cast<uint8_t>(onePort_ ? 0 : port);
+    SendMidiMsg(message);
   };
 }
 
@@ -71,6 +73,13 @@ void SpaceminWeb::OnReset() {
 Steinberg::tresult PLUGIN_API SpaceminWeb::process(Steinberg::Vst::ProcessData& data) {
   // iPlug2 doesn't call ProcessBlock then, but still sends the MIDI there is.
   if (GetBypassed()) silence();
+  // A DAW that has turned on the left hand's output and not the right hand's gets both hands on
+  // the first. One that has turned on neither doesn't care, and gets what there is.
+  const Steinberg::Vst::BusList& outputs =
+      *getBusList(Steinberg::Vst::kEvent, Steinberg::Vst::kOutput);
+  const bool onePort = outputs[0]->isActive() && !outputs[1]->isActive();
+  if (onePort != onePort_) silence();
+  onePort_ = onePort;
   return iplug::Plugin::process(data);
 }
 #endif

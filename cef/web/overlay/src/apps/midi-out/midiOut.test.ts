@@ -2,14 +2,17 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { BeatClock } from "@/apps/chords/BeatClock";
 import { AHEAD, followHost, HostClock, type Transport } from "./hostClock";
 import { LeadVoice, settle, type LeadOptions } from "./LeadVoice";
-import { MidiSink } from "./MidiSink";
+import { handOut, pitchIsLeft } from "./MidiOutRuntime";
+import { MidiSink, NOWHERE, outOf } from "./MidiSink";
 
 const MAJOR = { root: 0, steps: [0, 2, 4, 5, 7, 9, 11] };
 
 function sink() {
   const sent: string[] = [];
-  const midi = new MidiSink((status, a, b, at) =>
-    sent.push(`${status.toString(16)} ${a} ${b}${at === null ? "" : ` @${at}`}`),
+  const midi = new MidiSink((status, a, b, at, port) =>
+    sent.push(
+      `${port ? "right " : ""}${status.toString(16)} ${a} ${b}${at === null ? "" : ` @${at}`}`,
+    ),
   );
   return { midi, take: () => sent.splice(0) };
 }
@@ -48,13 +51,55 @@ describe("MidiSink", () => {
   });
 });
 
+describe("the hands' outputs", () => {
+  test("each hand has its own", () => {
+    expect(handOut("volume", 1, "apart", false)).toBe(outOf(0, 0));
+    expect(handOut("pitch", 2, "apart", false)).toBe(outOf(1, 1));
+    // The rod on the left: the pitch hand is the left one.
+    expect(handOut("pitch", 2, "apart", true)).toBe(outOf(0, 1));
+    expect(handOut("volume", 1, "apart", true)).toBe(outOf(1, 0));
+  });
+
+  test("left and right are the player's own", () => {
+    expect(pitchIsLeft({})).toBe(false);
+    expect(pitchIsLeft({ leftHanded: true })).toBe(true);
+    expect(pitchIsLeft({ cameraFacing: "environment" })).toBe(true);
+    expect(pitchIsLeft({ cameraFacing: "environment", leftHanded: true })).toBe(false);
+  });
+
+  test("one output for both, or for one of them", () => {
+    expect(handOut("pitch", 2, "together", false)).toBe(outOf(0, 1));
+    expect(handOut("pitch", 2, "right", false)).toBe(outOf(0, 1));
+    expect(handOut("volume", 1, "right", false)).toBe(NOWHERE);
+    expect(handOut("pitch", 2, "left", false)).toBe(NOWHERE);
+    expect(handOut("pitch", 2, "left", true)).toBe(outOf(0, 1));
+  });
+
+  test("the same note and controller on both are two, and nowhere is silent", () => {
+    const { midi, take } = sink();
+    for (const out of [outOf(0, 0), outOf(1, 0), NOWHERE]) {
+      midi.noteOn(out, 60, 1);
+      midi.control(out, 11, 1);
+      midi.noteOff(out, 60);
+    }
+    expect(take()).toEqual([
+      "90 60 127",
+      "b0 11 127",
+      "80 60 0",
+      "right 90 60 127",
+      "right b0 11 127",
+      "right 80 60 0",
+    ]);
+  });
+});
+
 describe("LeadVoice", () => {
   const options: LeadOptions = {
     mode: "notes",
     bendRange: 2,
     legato: true,
     expression: "cc11",
-    channel: 0,
+    out: 0,
   };
   const at = (level: number, pitch: number) => ({ level, pitch, note: Math.round(pitch) });
 

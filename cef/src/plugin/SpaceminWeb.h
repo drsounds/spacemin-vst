@@ -35,5 +35,7 @@ class SpaceminWeb final : public iplug::Plugin {
   mutable spacemin::WebView web_;
   spacemin::MidiSchedule schedule_;
   int64_t lastBlock_ = 0;
+  /** The DAW only takes the first output. */
+  bool onePort_ = false;
   float scale_ = 1;
 };

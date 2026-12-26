@@ -24,7 +24,7 @@
     }
   },
   "gestures": {
-    "hint": "Choose what each gesture steers while you play. It is sent as the MIDI controller in brackets, on the theremin's channel.",
+    "hint": "Choose what each gesture steers while you play. It is sent as the MIDI controller in brackets, on that hand's own output and channel.",
     "target": {
       "filter": "brightness (CC 74)",
       "vibrato": "vibrato (CC 1)",
@@ -46,8 +46,9 @@
     "midiExpression": "VOLUME HAND SENDS",
     "midiLeadChannel": "THEREMIN CHANNEL",
     "midiChordChannel": "CHORD CHANNEL",
-    "midiMelodyChannel": "MELODY CHANNEL",
-    "midiKeysChannel": "KEYS CHANNEL"
+    "midiMelodyChannel": "MELODY AND VOLUME HAND CHANNEL",
+    "midiKeysChannel": "KEYS CHANNEL",
+    "midiHands": "THE HANDS' MIDI OUTPUTS"
   },
   "apps": {
     "midi-out": {
@@ -73,6 +74,18 @@
       "pressure": "channel pressure",
       "velocity": "velocity only"
     },
-    "gestures": "What pinching and tilting send is under Gestures."
+    "gestures": "What pinching and tilting send is under Gestures.",
+    "hands": {
+      "apart": "one output each",
+      "together": "both on the first",
+      "left": "left hand only",
+      "right": "right hand only"
+    },
+    "handsHint": {
+      "apart": "The left hand has the plugin's first MIDI output, the right hand the second. If your DAW only shows one, choose one of the others.",
+      "together": "Everything goes to the first output. The channels below tell the hands apart.",
+      "left": "Only the left hand sends. Load the plugin on another track for the right hand.",
+      "right": "Only the right hand sends. Load the plugin on another track for the left hand."
+    }
   }
 }

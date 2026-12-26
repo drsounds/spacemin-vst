@@ -31,9 +31,15 @@ export function subscribeHost(listener: () => void): () => void {
 let queue: string[] = [];
 
 /** Kept until flushMidi, so that all of one moment travels together. */
-export function queueMidi(status: number, data1: number, data2: number, at: number | null) {
+export function queueMidi(
+  status: number,
+  data1: number,
+  data2: number,
+  at: number | null,
+  port: number,
+) {
   if (!queue.length) queueMicrotask(flushMidi);
-  queue.push(`${status},${data1},${data2},${at === null ? "" : at.toFixed(6)}`);
+  queue.push(`${status},${data1},${data2},${at === null ? "" : at.toFixed(6)},${port}`);
 }
 
 export function flushMidi() {

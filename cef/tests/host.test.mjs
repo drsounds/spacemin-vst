@@ -74,13 +74,13 @@ class Host {
   }
 }
 
-const of = (midi, kind) => midi.filter(([status]) => (status & 0xf0) === kind);
+const of = (midi, kind) => midi.filter(([, status]) => (status & 0xf0) === kind);
 /** The notes that began and never ended. */
 function hanging(midi) {
   const on = new Set();
-  for (const [status, note] of midi) {
-    if ((status & 0xf0) === 0x90) on.add(`${status & 15}:${note}`);
-    if ((status & 0xf0) === 0x80) on.delete(`${status & 15}:${note}`);
+  for (const [port, status, note] of midi) {
+    if ((status & 0xf0) === 0x90) on.add(`${port}:${status & 15}:${note}`);
+    if ((status & 0xf0) === 0x80) on.delete(`${port}:${status & 15}:${note}`);
   }
   return [...on];
 }
@@ -153,6 +153,10 @@ async function test() {
   await wait(600);
   let midi = host.take();
   assert(of(midi, 0x90).length > 1, "several notes");
+  assert(
+    of(midi, 0x90).every(([port, status]) => port === 1 && status === 0x91),
+    "on the right hand's output",
+  );
   assert.deepEqual(hanging(midi), [], "all of them end");
 
   step("The page hears the DAW's tempo");
@@ -184,14 +188,39 @@ async function test() {
     await wait(1200);
   }
   midi = host.take();
-  const chords = midi.filter(([status]) => status === 0x94);
-  console.log("  notes on channel 5:", chords.map(([, note, , at]) => `${note} at ${at}`).join(", "));
+  const chords = midi.filter(([port, status]) => port === 1 && status === 0x94);
+  console.log("  notes on channel 5:", chords.map(([, , note, , at]) => `${note} at ${at}`).join(", "));
   assert(chords.length >= 9, "three chords on channel 5");
   // A computer without a graphics card draws the page so slowly that notes can miss their beat by
   // a frame or two. They are never early.
-  for (const [, , , at] of chords)
+  for (const [, , , , at] of chords)
     assert(at - Math.floor(at + 0.0001) < 0.3, `on a beat, or just after it, not at ${at}`);
   assert.deepEqual(hanging(midi), []);
+
+  step("The left hand has an output of its own");
+  await page.mouse.move(150, 400);
+  await page.mouse.down();
+  await wait(2500);
+  await page.mouse.up();
+  await wait(1500);
+  midi = host.take();
+  const melody = of(midi, 0x90).filter(([port]) => port === 0);
+  console.log("  melody:", melody.map(([, , note, , at]) => `${note} at ${at}`).join(", "));
+  assert(melody.length >= 2, "a melody");
+  assert(melody.every(([, status]) => status === 0x90), "on channel 1");
+  assert(midi.some(([port, status, a]) => port === 0 && status === 0xb0 && a === 11));
+  assert.deepEqual(hanging(midi), []);
+
+  step("Both share the first output if the DAW doesn't turn on the second");
+  await host.tell("one-output");
+  host.take();
+  await play(page, 900);
+  await page.mouse.up();
+  await wait(1200);
+  midi = host.take();
+  assert(of(midi, 0x90).length > 0, "notes");
+  assert(midi.every(([port]) => port === 0), "all on the first output");
+  await host.tell("two-outputs");
 
   step("It plays on with the window closed");
   await page.mouse.move(680, 400);
@@ -256,7 +285,7 @@ let ended = false;
 try {
   await Promise.race([
     test(),
-    wait(240_000, undefined, { ref: false }).then(() => {
+    wait(300_000, undefined, { ref: false }).then(() => {
       throw new Error("The test takes too long");
     }),
   ]);

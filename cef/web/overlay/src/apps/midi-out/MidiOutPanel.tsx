@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChoiceRow, Hint, NumberRow, ToggleRow } from "@/components/rows";
 import { useSettings } from "@/core/apps/settings";
 import { hostClock, subscribeHost } from "./hostLink";
-import { BEND_RANGES, EXPRESSIONS, LEAD_MODES, MIDI_OUT_DEFAULTS } from "./settings";
+import { BEND_RANGES, EXPRESSIONS, HANDS, LEAD_MODES, MIDI_OUT_DEFAULTS } from "./settings";
 
 export function MidiOutPanel() {
   const { t } = useTranslation();
@@ -23,6 +23,8 @@ export function MidiOutPanel() {
           ? t("midiOut.noHost")
           : t("midiOut.host", { bpm: Math.round(bpm * 100) / 100 })}
       </Hint>
+      <ChoiceRow {...row} k="midiHands" options={HANDS} labelOf={(v) => t(`midiOut.hands.${v}`)} />
+      <Hint>{t(`midiOut.handsHint.${s.midiHands}`)}</Hint>
       <ChoiceRow
         {...row}
         k="midiLeadMode"
@@ -47,9 +49,9 @@ export function MidiOutPanel() {
         options={EXPRESSIONS}
         labelOf={(v) => t(`midiOut.expression.${v}`)}
       />
+      <NumberRow {...row} k="midiMelodyChannel" min={1} max={16} />
       <NumberRow {...row} k="midiLeadChannel" min={1} max={16} />
       <NumberRow {...row} k="midiChordChannel" min={1} max={16} />
-      <NumberRow {...row} k="midiMelodyChannel" min={1} max={16} />
       <NumberRow {...row} k="midiKeysChannel" min={1} max={16} />
       <Hint>{t("midiOut.gestures")}</Hint>
     </>

@@ -1,0 +1,141 @@
+diff --git a/IPlug/CLAP/IPlugCLAP.cpp b/IPlug/CLAP/IPlugCLAP.cpp
+index d8cbb9b..d6b6d90 100644
+--- a/IPlug/CLAP/IPlugCLAP.cpp
++++ b/IPlug/CLAP/IPlugCLAP.cpp
+@@ -789,12 +789,12 @@ void IPlugCLAP::ProcessOutputEvents(const clap_output_events* pOutputEvents, int
+         if (header.type == CLAP_EVENT_NOTE_ON || header.type == CLAP_EVENT_NOTE_OFF)
+         {
+           int16_t channel = static_cast<int16_t>(msg.Channel());
+-          clap_event_note note_event { header, -1, 0,  channel, msg.mData1, static_cast<double>(msg.mData2) / 127.0};
++          clap_event_note note_event { header, -1, msg.mPort, channel, msg.mData1, static_cast<double>(msg.mData2) / 127.0};
+           pOutputEvents->try_push(pOutputEvents, &note_event.header);
+         }
+         else
+         {
+-          clap_event_midi midi_event { header, 0, { status, msg.mData1, msg.mData2 } };
++          clap_event_midi midi_event { header, msg.mPort, { status, msg.mData1, msg.mData2 } };
+           pOutputEvents->try_push(pOutputEvents, &midi_event.header);
+         }
+         
+@@ -916,7 +916,11 @@ uint32_t IPlugCLAP::notePortsCount(bool isInput) const noexcept
+   if (isInput)
+     return PLUG_DOES_MIDI_IN ? 1 : 0;
+   else
++#ifdef PLUG_MIDI_OUT_PORTS
++    return static_cast<uint32_t>(std::initializer_list<const char*>{PLUG_MIDI_OUT_PORTS}.size());
++#else
+     return PLUG_DOES_MIDI_OUT ? 1 : 0;
++#endif
+ }
+ 
+ bool IPlugCLAP::notePortsInfo(uint32_t index, bool isInput, clap_note_port_info* pInfo) const noexcept
+@@ -933,7 +937,11 @@ bool IPlugCLAP::notePortsInfo(uint32_t index, bool isInput, clap_note_port_info*
+     pInfo->id = index;
+     pInfo->supported_dialects = CLAP_NOTE_DIALECT_MIDI;
+     pInfo->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
++#ifdef PLUG_MIDI_OUT_PORTS
++    ClapNameCopy(pInfo->name, std::initializer_list<const char*>{PLUG_MIDI_OUT_PORTS}.begin()[index]);
++#else
+     ClapNameCopy(pInfo->name, "MIDI Output");
++#endif
+   }
+   return true;
+ }
+diff --git a/IPlug/IPlugMidi.h b/IPlug/IPlugMidi.h
+index e73da42..acdee02 100644
+--- a/IPlug/IPlugMidi.h
++++ b/IPlug/IPlugMidi.h
+@@ -31,6 +31,7 @@ struct IMidiMsg
+ {
+   int mOffset;
+   uint8_t mStatus, mData1, mData2;
++  uint8_t mPort = 0; // The output it is sent to: see PLUG_MIDI_OUT_PORTS
+   
+   /** Constants for the status byte of a MIDI message */
+   enum EStatusMsg
+diff --git a/IPlug/VST3/IPlugVST3_ProcessorBase.cpp b/IPlug/VST3/IPlugVST3_ProcessorBase.cpp
+index ed17bde..8fad750 100644
+--- a/IPlug/VST3/IPlugVST3_ProcessorBase.cpp
++++ b/IPlug/VST3/IPlugVST3_ProcessorBase.cpp
+@@ -141,6 +141,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
+         toAdd.noteOn.pitch = msg.NoteNumber();
+         toAdd.noteOn.tuning = 0.;
+         toAdd.noteOn.velocity = (float) msg.Velocity() * (1.f / 127.f);
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kNoteOff)
+@@ -150,30 +151,35 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
+         toAdd.noteOff.channel = msg.Channel();
+         toAdd.noteOff.pitch = msg.NoteNumber();
+         toAdd.noteOff.velocity = (float) msg.Velocity() * (1.f / 127.f);
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kPolyAftertouch)
+       { 
+         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlPolyPressure, msg.Channel(), msg.mData1, msg.mData2);
+         toAdd.sampleOffset = msg.mOffset;
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kChannelAftertouch)
+       {
+         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kAfterTouch, msg.Channel(), msg.mData1, msg.mData2);
+         toAdd.sampleOffset = msg.mOffset;
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kProgramChange)
+       {
+         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlProgramChange, msg.Channel(), msg.Program(), 0);
+         toAdd.sampleOffset = msg.mOffset;
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kControlChange)
+       {
+         Helpers::initLegacyMIDICCOutEvent(toAdd, msg.mData1, msg.Channel(), msg.mData2, 0 /* value2?*/);
+         toAdd.sampleOffset = msg.mOffset;
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+       else if (msg.StatusMsg() == IMidiMsg::kPitchWheel)
+@@ -185,6 +191,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
+         int tmp = std::clamp(static_cast<int>((msg.PitchWheel() + 1.0) * 8192.0), 0, 16383);
+         toAdd.midiCCOut.value = (tmp & 0x7F);
+         toAdd.midiCCOut.value2 = ((tmp >> 7) & 0x7F);
++        toAdd.busIndex = msg.mPort;
+         pOutputEvents->addEvent(toAdd);
+       }
+ 
+diff --git a/IPlug/VST3/IPlugVST3_ProcessorBase.h b/IPlug/VST3/IPlugVST3_ProcessorBase.h
+index 29897cf..7bb3515 100644
+--- a/IPlug/VST3/IPlugVST3_ProcessorBase.h
++++ b/IPlug/VST3/IPlugVST3_ProcessorBase.h
+@@ -18,6 +18,7 @@
+ #include "IPlugAPIBase.h"
+ #include "IPlugProcessor.h"
+ #include "IPlugVST3_Defs.h"
++#include "config.h"   // This is your plugin's config.h: PLUG_MIDI_OUT_PORTS.
+ 
+ // Custom bus type function (in global namespace)
+ #ifdef CUSTOM_BUSTYPE_FUNC
+@@ -94,7 +95,17 @@ public:
+       pPlug->addEventInput(STR16("MIDI Input"), VST3_NUM_MIDI_IN_CHANS);
+     
+     if (DoesMIDIOut())
++    {
++#ifdef PLUG_MIDI_OUT_PORTS
++      for (const char* portName : {PLUG_MIDI_OUT_PORTS})
++      {
++        Steinberg::UString(tmpStringBuf, 128).fromAscii(portName, 128);
++        pPlug->addEventOutput(tmpStringBuf, VST3_NUM_MIDI_OUT_CHANS);
++      }
++#else
+       pPlug->addEventOutput(STR16("MIDI Output"), VST3_NUM_MIDI_OUT_CHANS);
++#endif
++    }
+   }
+   
+   // MIDI Processing
