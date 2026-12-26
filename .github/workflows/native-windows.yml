@@ -88,13 +88,25 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path stage\* -DestinationPath "dist\${{ steps.stage.outputs.name }}.zip"
 
-      - name: Take a picture of the app
-        continue-on-error: true
+      # The machine has no graphics card, so Mesa draws in software.
+      - name: Open the app and take a picture of it
         shell: pwsh
         run: |
-          $app = Start-Process -PassThru stage\Spacemin.exe "--screenshot $PWD\screenshot.png"
+          curl.exe -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          if ((Get-FileHash mesa.7z).Hash -ne "13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c") { throw "Not the Mesa it should be" }
+          7z e -y -oapp mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
+          Copy-Item stage\Spacemin.exe app
+          $app = Start-Process -PassThru app\Spacemin.exe "--screenshot $PWD\screenshot.png"
+          $null = $app.Handle
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "It never finished" }
-          if (-not (Test-Path screenshot.png)) { throw "No picture" }
+          if (-not (Test-Path screenshot.png)) { throw "No picture, exit code $($app.ExitCode)" }
+          Add-Type -AssemblyName System.Drawing
+          $picture = [System.Drawing.Bitmap]::FromFile("$PWD\screenshot.png")
+          $colours = @{}
+          for ($x = 0; $x -lt $picture.Width; $x += 7) { for ($y = 0; $y -lt $picture.Height; $y += 7) { $colours[$picture.GetPixel($x, $y).ToArgb()] = 1 } }
+          "$($picture.Width) x $($picture.Height), $($colours.Count) colours"
+          $picture.Save("$PWD\s.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg); "JPEG:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\s.jpg")) # to look at once
+          if ($colours.Count -lt 50) { throw "The window is empty" }
 
       - uses: actions/upload-artifact@v7
         with:
