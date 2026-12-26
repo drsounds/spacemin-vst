@@ -60,6 +60,14 @@ BEGIN
         MENUITEM "&Preferences...\tCtrl+,",     ID_PREFERENCES
         MENUITEM "&Quit",                       ID_QUIT
     END
+    // iPlug2's app takes away the second menu, whatever it is, unless it was built for debugging.
+    POPUP "&Debug"
+    BEGIN
+        MENUITEM "&Live Edit Mode",     ID_LIVE_EDIT
+        MENUITEM "&Show Control Bounds", ID_SHOW_BOUNDS
+        MENUITEM "&Show Drawn Area",    ID_SHOW_DRAWN
+        MENUITEM "&Show FPS",           ID_SHOW_FPS
+    END
     POPUP "&Help"
     BEGIN
         MENUITEM "&About",                      ID_ABOUT
