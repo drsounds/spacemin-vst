@@ -72,7 +72,7 @@ Section "VST3 plugin (with the web app)"
   !insertmacro WAIT_UNTIL_CLOSED
   RMDir /r "${BUNDLE}"
   SetOutPath "${BUNDLE}"
-  File /r "${FILES}/SpaceminWeb.vst3/*"
+  File /r "${FILES}\SpaceminWeb.vst3\*.*"
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -91,7 +91,7 @@ SectionEnd
 
 Section "CLAP plugin"
   SetOutPath "$COMMONFILES64\CLAP"
-  File "${FILES}/SpaceminWeb.clap"
+  File "${FILES}\SpaceminWeb.clap"
 SectionEnd
 
 Section "Uninstall"
