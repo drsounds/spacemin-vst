@@ -24,7 +24,7 @@
     }
   },
   "gestures": {
-    "hint": "Välj vad varje gest styr medan du spelar. Det skickas som MIDI-kontrollern inom parentes, på thereminens kanal.",
+    "hint": "Välj vad varje gest styr medan du spelar. Det skickas som MIDI-kontrollern inom parentes, på den handens egen utgång och kanal.",
     "target": {
       "filter": "ljusstyrka (CC 74)",
       "vibrato": "vibrato (CC 1)",
@@ -46,8 +46,9 @@
     "midiExpression": "VOLYMHANDEN SKICKAR",
     "midiLeadChannel": "THEREMINENS KANAL",
     "midiChordChannel": "ACKORDENS KANAL",
-    "midiMelodyChannel": "MELODINS KANAL",
-    "midiKeysChannel": "TANGENTERNAS KANAL"
+    "midiMelodyChannel": "MELODINS OCH VOLYMHANDENS KANAL",
+    "midiKeysChannel": "TANGENTERNAS KANAL",
+    "midiHands": "HÄNDERNAS MIDI-UTGÅNGAR"
   },
   "apps": {
     "midi-out": {
@@ -73,6 +74,18 @@
       "pressure": "kanaltryck",
       "velocity": "bara anslag"
     },
-    "gestures": "Vad nyp och lutning skickar står under Gester."
+    "gestures": "Vad nyp och lutning skickar står under Gester.",
+    "hands": {
+      "apart": "var sin utgång",
+      "together": "båda på den första",
+      "left": "bara vänster hand",
+      "right": "bara höger hand"
+    },
+    "handsHint": {
+      "apart": "Vänster hand har pluginets första MIDI-utgång och höger hand den andra. Visar din DAW bara en, välj något av de andra.",
+      "together": "Allt går till den första utgången. Kanalerna nedan skiljer händerna åt.",
+      "left": "Bara vänster hand skickar. Ladda pluginet på ett spår till för höger hand.",
+      "right": "Bara höger hand skickar. Ladda pluginet på ett spår till för vänster hand."
+    }
   }
 }

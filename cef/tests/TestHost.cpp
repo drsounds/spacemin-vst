@@ -4,8 +4,9 @@
 //   TestHost.exe <SpaceminWeb.vst3>
 //
 // Takes commands on stdin, one per line: open, close, resize <width> <height>, play, stop, save,
-// load, quit. Answers each with "ok <command>", and writes the MIDI the plugin gives as
-// "midi <status> <data 1> <data 2> <position in the song, or -1>".
+// load, one-output, two-outputs, quit. Answers each with "ok <command>", and
+// writes the MIDI the plugin gives as "midi <port> <status> <data 1> <data 2> <position in the song,
+// or -1>".
 #include <windows.h>
 
 #include <mmsystem.h>
@@ -58,7 +59,8 @@ void say(const std::string& line) {
 /** Calls the plugin like a DAW's sound thread does. */
 class Player {
  public:
-  Player(IComponent* component, IAudioProcessor* processor)
+  /** `midiOutputs`: how many of the plugin's MIDI outputs are turned on. */
+  Player(IComponent* component, IAudioProcessor* processor, int midiOutputs = 2)
       : component_(component), processor_(processor) {
     ProcessSetup setup{kRealtime, kSample32, kBlock, kSampleRate};
     if (processor->setupProcessing(setup) != kResultOk) fail("setupProcessing");
@@ -66,7 +68,8 @@ class Player {
     for (const MediaType type : {kAudio, kEvent})
       for (const BusDirection direction : {kInput, kOutput})
         for (int32 i = 0; i < component->getBusCount(type, direction); i++)
-          component->activateBus(type, direction, i, true);
+          component->activateBus(type, direction, i,
+                                 type != kEvent || direction != kOutput || i < midiOutputs);
     if (component->setActive(true) != kResultOk) fail("setActive");
     processor->setProcessing(true);
     data_.inputEvents = &eventsIn_;
@@ -136,7 +139,8 @@ class Player {
       data2 = cc.controlNumber == kPitchBend ? cc.value2 : cc.value;
     }
     std::ostringstream line;
-    line << "midi " << status << ' ' << data1 << ' ' << data2 << ' ' << position;
+    line << "midi " << event.busIndex << ' ' << status << ' ' << data1 << ' ' << data2
+         << ' ' << position;
     say(line.str());
   }
 
@@ -248,6 +252,7 @@ int wmain(int count, wchar_t** arguments) {
   FUnknownPtr<IAudioProcessor> processor(component);
   if (!component || !controller || !processor) fail("the plugin is incomplete");
 
+  if (component->getBusCount(kEvent, kOutput) != 2) fail("not two MIDI outputs");
   auto player = std::make_unique<Player>(component, processor);
   std::unique_ptr<Editor> editor;
   MemoryStream saved;
@@ -283,6 +288,10 @@ int wmain(int count, wchar_t** arguments) {
       if (editor) editor->resize(width, height);
     } else if (word == "play" || word == "stop") {
       player->playing = word == "play";
+    } else if (word == "one-output" || word == "two-outputs") {
+      player.reset();
+      player = std::make_unique<Player>(component, processor, word == "one-output" ? 1 : 2);
+      player->playing = true;
     } else if (word == "save") {
       saved.setSize(0);
       saved.seek(0, IBStream::kIBSeekSet, nullptr);

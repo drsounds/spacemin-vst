@@ -65,7 +65,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: cef/dependencies
-          key: cef-dependencies-${{ hashFiles('cef/scripts/fetch-dependencies.sh') }}
+          key: cef-dependencies-${{ hashFiles('cef/scripts/fetch-dependencies.sh', 'cef/patches/*') }}
       - name: Get CEF, iPlug2 and the plugin formats
         run: cef/scripts/fetch-dependencies.sh
 

@@ -8,8 +8,8 @@ export type LeadOptions = {
   bendRange: number;
   legato: boolean;
   expression: Expression;
-  /** 0..15 */
-  channel: number;
+  /** See outOf in MidiSink.ts. */
+  out: number;
 };
 
 export type LeadInput = {
@@ -41,14 +41,14 @@ export function settle(raw: number, held: number | null, { root, steps }: NoteSe
 
 /** Turns the theremin's continuous voice into notes, pitch bend and expression. */
 export class LeadVoice {
-  private playing: { channel: number; note: number } | null = null;
+  private playing: { out: number; note: number } | null = null;
   private since: number | null = null;
 
   constructor(private readonly midi: MidiSink) {}
 
   update(time: number, input: LeadInput, o: LeadOptions, at: number | null) {
     const { level } = input;
-    if (this.playing && this.playing.channel !== o.channel) this.stop(at);
+    if (this.playing && this.playing.out !== o.out) this.stop(at);
     if (level < (this.playing ? SILENCE : SOUND)) {
       this.since = null;
       this.express(level, o, at);
@@ -60,7 +60,7 @@ export class LeadVoice {
     // Before the note, so that it starts at the right volume and pitch.
     this.express(level, o, at);
 
-    const { bendRange, channel } = o;
+    const { bendRange, out } = o;
     const bends = o.mode === "bend";
     let note = this.playing?.note ?? null;
     if (!bends) note = input.note;
@@ -70,26 +70,37 @@ export class LeadVoice {
 
     const last = this.playing;
     const changes = last?.note !== note;
-    if (changes && last && !o.legato) this.midi.noteOff(channel, last.note, at);
-    this.midi.bend(channel, bends ? clampBend((input.pitch - note) / bendRange) : 0, at);
+    if (changes && last && !o.legato) this.midi.noteOff(out, last.note, at);
+    this.midi.bend(out, bends ? clampBend((input.pitch - note) / bendRange) : 0, at);
     if (!changes) return;
-    this.midi.noteOn(channel, note, byVelocity ? level : EVEN_VELOCITY, at);
-    if (last && o.legato) this.midi.noteOff(channel, last.note, at);
-    this.playing = { channel, note };
+    this.midi.noteOn(out, note, byVelocity ? level : EVEN_VELOCITY, at);
+    if (last && o.legato) this.midi.noteOff(out, last.note, at);
+    this.playing = { out, note };
   }
 
   stop(at: number | null = null) {
-    if (this.playing) this.midi.noteOff(this.playing.channel, this.playing.note, at);
+    if (this.playing) this.midi.noteOff(this.playing.out, this.playing.note, at);
     this.playing = null;
   }
 
-  private express(level: number, { expression, channel }: LeadOptions, at: number | null) {
-    if (expression === "velocity") return;
-    if (expression === "pressure") {
-      // Pressure means nothing without a note.
-      if (this.playing || level >= SOUND) this.midi.pressure(channel, level, at);
-    } else this.midi.control(channel, Number(expression.slice(2)), level, at);
+  private express(level: number, { expression, out }: LeadOptions, at: number | null) {
+    // Pressure means nothing without a note.
+    if (expression !== "pressure" || this.playing || level >= SOUND)
+      sendExpression(this.midi, out, expression, level, at);
   }
+}
+
+/** The volume, 0..1, the way the player chose. */
+export function sendExpression(
+  midi: MidiSink,
+  out: number,
+  expression: Expression,
+  level: number,
+  at: number | null,
+) {
+  if (expression === "velocity") return;
+  if (expression === "pressure") midi.pressure(out, level, at);
+  else midi.control(out, Number(expression.slice(2)), level, at);
 }
 
 const clampBend = (v: number) => Math.max(-1, Math.min(1, v));

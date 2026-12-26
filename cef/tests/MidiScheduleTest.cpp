@@ -20,9 +20,9 @@ struct Test {
   std::string sent;
 
   auto send() {
-    return [this](int offset, int status, int data1, int data2) {
+    return [this](int port, int offset, int status, int data1, int data2) {
       char text[64];
-      std::snprintf(text, sizeof text, "%d:%x,%d,%d ", offset, status, data1, data2);
+      std::snprintf(text, sizeof text, "%s%d:%x,%d,%d ", port ? "R" : "", offset, status, data1, data2);
       sent += text;
     };
   }
@@ -40,29 +40,29 @@ struct Test {
 int main() {
   {
     Test t;
-    t.put("144,60,100,;176,11,64,");
+    t.put("144,60,100,,0;176,11,64,,0");
     EXPECT(t.block(0), "0:90,60,100 0:b0,11,64 ");
-    t.put("nonsense;1,2,3,;144,200,1,;144,60;144,61,1,x;128,60,0,");
+    t.put("nonsense;1,2,3,,0;144,200,1,,0;144,60;144,61,1,x,0;128,60,0,,0");
     EXPECT(t.block(0), "0:80,60,0 ");
   }
   {
     // On its beat to the sample, and nothing overtakes it.
     Test t;
-    t.put("144,60,100,1;128,60,0,");
+    t.put("144,60,100,1,0;128,60,0,,0");
     EXPECT(t.block(0.7), "");
     EXPECT(t.block(0.9), "50:90,60,100 50:80,60,0 ");
     // Late is now. Stopped is now.
-    t.put("144,60,100,1");
+    t.put("144,60,100,1,0");
     EXPECT(t.block(1.5), "0:90,60,100 ");
-    t.put("128,60,0,1");
+    t.put("128,60,0,1,0");
     EXPECT(t.block(0.9, false), "0:80,60,0 ");
     // From before the song jumped back.
-    t.put("144,60,100,16");
+    t.put("144,60,100,16,0");
     EXPECT(t.block(0), "0:90,60,100 ");
   }
   {
     Test t;
-    t.put("144,60,100,;145,61,100,;144,62,100,;144,62,0,;224,0,80,");
+    t.put("144,60,100,,0;145,61,100,,0;144,62,100,,0;144,62,0,,0;224,0,80,,0");
     t.block(0);
     t.sent.clear();
     t.schedule.silence(t.send());
@@ -70,6 +70,15 @@ int main() {
     t.sent.clear();
     t.schedule.silence(t.send());
     EXPECT(t.sent, "");
+  }
+  {
+    // Each hand has its own output, and its own notes there.
+    Test t;
+    t.put("144,60,100,,0;144,60,100,,1;128,60,0,,0;144,60,100,,2;144,60,100,");
+    EXPECT(t.block(0), "0:90,60,100 R0:90,60,100 0:80,60,0 ");
+    t.sent.clear();
+    t.schedule.silence(t.send());
+    EXPECT(t.sent, "R0:80,60,0 ");
   }
   {
     Transport t{true, 92.5, 17.25, 16, 3, 4, 1000};

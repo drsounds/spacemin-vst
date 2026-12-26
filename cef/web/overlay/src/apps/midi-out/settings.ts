@@ -8,7 +8,15 @@ export type Expression = (typeof EXPRESSIONS)[number];
 
 export const BEND_RANGES: readonly number[] = [2, 7, 12, 24, 48];
 
+/**
+ * The plugin has an output for the left hand and one for the right. For DAWs that only take the
+ * first, both hands can share it, or the plugin is loaded twice, with one hand each.
+ */
+export const HANDS = ["apart", "together", "left", "right"] as const;
+export type Hands = (typeof HANDS)[number];
+
 export type MidiOutSettings = {
+  midiHands: Hands;
   /** Tempo and beat come from the host. */
   midiFollowHost: boolean;
   midiLeadMode: LeadMode;
@@ -17,22 +25,24 @@ export type MidiOutSettings = {
   /** A new note starts before the last one ends, so that synths can slide to it. */
   midiLegato: boolean;
   midiExpression: Expression;
-  /** 1..16 */
+  /** 1..16. All different, for DAWs that mix the outputs. */
   midiLeadChannel: number;
   midiChordChannel: number;
+  /** The volume hand's: melodies, its volume and its gesture. */
   midiMelodyChannel: number;
   midiKeysChannel: number;
 };
 
 export const MIDI_OUT_DEFAULTS: MidiOutSettings = {
+  midiHands: "apart",
   midiFollowHost: true,
   midiLeadMode: "notes",
   midiBendRange: 2,
   midiLegato: true,
   midiExpression: "cc11",
-  midiLeadChannel: 1,
-  midiChordChannel: 2,
-  midiMelodyChannel: 3,
-  midiKeysChannel: 1,
+  midiLeadChannel: 2,
+  midiChordChannel: 3,
+  midiMelodyChannel: 1,
+  midiKeysChannel: 2,
 };
 export const MIDI_OUT_SETTING_KEYS = Object.keys(MIDI_OUT_DEFAULTS) as (keyof MidiOutSettings)[];

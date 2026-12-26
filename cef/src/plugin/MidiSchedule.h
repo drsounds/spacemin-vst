@@ -15,28 +15,35 @@
 
 namespace spacemin {
 
+/** The left hand's output and the right hand's. */
+constexpr int kPorts = 2;
+
 struct MidiEvent {
   uint8_t status = 0;
   uint8_t data1 = 0;
   uint8_t data2 = 0;
+  uint8_t port = 0;
   /** The position in the song it belongs to, in quarter notes; NaN is right now. */
   double position = std::numeric_limits<double>::quiet_NaN();
 };
 
-/** Reads "<status>,<data 1>,<data 2>,<position or nothing>;...", and skips what isn't MIDI. */
+/** Reads "<status>,<data 1>,<data 2>,<position or nothing>,<port>;...", and skips what isn't MIDI. */
 template <class Take>
 void readMidi(std::string_view text, Take take) {
   while (!text.empty()) {
     std::string_view item = cut(text, ';');
-    int status = 0, data1 = 0, data2 = 0;
+    int status = 0, data1 = 0, data2 = 0, port = 0;
     MidiEvent event;
     if (!parse(cut(item, ','), status) || !parse(cut(item, ','), data1) ||
-        !parse(cut(item, ','), data2) || (!item.empty() && !parse(item, event.position)))
+        !parse(cut(item, ','), data2))
       continue;
-    if (status < 0x80 || status > 0xef || (data1 | data2) & ~127) continue;
+    const std::string_view position = cut(item, ',');
+    if ((!position.empty() && !parse(position, event.position)) || !parse(item, port)) continue;
+    if (port < 0 || port >= kPorts || status < 0x80 || status > 0xef || (data1 | data2) & ~127) continue;
     event.status = static_cast<uint8_t>(status);
     event.data1 = static_cast<uint8_t>(data1);
     event.data2 = static_cast<uint8_t>(data2);
+    event.port = static_cast<uint8_t>(port);
     take(event);
   }
 }
@@ -102,7 +109,7 @@ struct Block {
 /** Puts the MIDI on its place in each block, and knows which notes sound. Audio thread only. */
 class MidiSchedule {
  public:
-  /** `send(offset, status, data1, data2)`, in the order of the offsets. */
+  /** `send(port, offset, status, data1, data2)`, in the order of the offsets. */
   template <class Send>
   void run(MidiQueue& queue, const Block& block, Send send) {
     const double framesPerBeat = block.sampleRate * 60 / std::max(1.0, block.tempo);
@@ -120,7 +127,7 @@ class MidiSchedule {
         }
       }
       remember(*event);
-      send(offset, event->status, event->data1, event->data2);
+      send(event->port, offset, event->status, event->data1, event->data2);
       queue.pop();
     }
   }
@@ -129,11 +136,12 @@ class MidiSchedule {
   template <class Send>
   void silence(Send send) {
     if (!sounding()) return;
-    for (int channel = 0; channel < 16; channel++) {
+    for (int out = 0; out < kPorts * 16; out++) {
+      const int port = out / 16, channel = out % 16;
       for (int note = 0; note < 128; note++)
-        if (held_[channel][note]) send(0, uint8_t(0x80 | channel), uint8_t(note), uint8_t(0));
-      held_[channel].reset();
-      if (bent_[channel]) send(0, uint8_t(0xe0 | channel), uint8_t(0), uint8_t(64));
+        if (held_[out][note]) send(port, 0, uint8_t(0x80 | channel), uint8_t(note), uint8_t(0));
+      held_[out].reset();
+      if (bent_[out]) send(port, 0, uint8_t(0xe0 | channel), uint8_t(0), uint8_t(64));
     }
     bent_.reset();
   }
@@ -148,16 +156,17 @@ class MidiSchedule {
   static constexpr double kLongestWait = 0.25;
 
   void remember(const MidiEvent& e) {
-    const int channel = e.status & 15;
+    const int out = e.port * 16 + (e.status & 15);
     switch (e.status & 0xf0) {
-      case 0x90: held_[channel][e.data1] = e.data2 > 0; break;
-      case 0x80: held_[channel][e.data1] = false; break;
-      case 0xe0: bent_[channel] = e.data1 != 0 || e.data2 != 64; break;
+      case 0x90: held_[out][e.data1] = e.data2 > 0; break;
+      case 0x80: held_[out][e.data1] = false; break;
+      case 0xe0: bent_[out] = e.data1 != 0 || e.data2 != 64; break;
     }
   }
 
-  std::array<std::bitset<128>, 16> held_;
-  std::bitset<16> bent_;
+  /** By output and channel. */
+  std::array<std::bitset<128>, kPorts * 16> held_;
+  std::bitset<kPorts * 16> bent_;
 };
 
 }  // namespace spacemin

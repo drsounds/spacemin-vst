@@ -50,6 +50,10 @@ checkout clap-helpers free-audio/clap-helpers "$CLAP_HELPERS"
 package cef-runtime chromiumembeddedframework.runtime.win-x64 "$CEF_RUNTIME_SHA256"
 package cef-sdk cef.sdk "$CEF_SDK_SHA256"
 
+# iPlug2 has one MIDI output; this gives it as many as config.h names.
+git -C iPlug2 checkout -q -- IPlug
+git -C iPlug2 apply ../../patches/iPlug2-midi-ports.patch
+
 # iPlug2 looks for the plugin formats in its own folder.
 for pair in vst3sdk:VST3_SDK clap:CLAP_SDK clap-helpers:CLAP_HELPERS; do
   into=iPlug2/Dependencies/IPlug/${pair#*:}

@@ -83,12 +83,16 @@ let midi = await take();
 const on = notes(midi, 0x90);
 assert(on.length > 1, "dragging the mouse plays several notes");
 assert.equal(on.length, notes(midi, 0x80).length, "every note ends");
-assert(midi.some(([s, a]) => s === 0xb0 && a === 11), "the volume is sent as expression");
+assert(
+  midi.some(([s, a, , , port]) => s === 0xb1 && a === 11 && port === 1),
+  "the volume is sent as expression",
+);
+assert(on.every(([s, , , , port]) => s === 0x91 && port === 1), "from the right hand");
 
 // The computer keyboard.
 await page.keyboard.press("a");
 midi = await take();
-assert.deepEqual(midi.map((m) => m.slice(0, 2)), [[0x90, 60], [0x80, 60]]);
+assert.deepEqual(midi.map((m) => m.slice(0, 2)), [[0x91, 60], [0x81, 60]]);
 
 // Chords on the host's beat: 120 BPM, and the transport told every 20 ms like the plugin does.
 await page.evaluate(() => {
@@ -112,9 +116,42 @@ await shot("chords");
 midi = await take();
 const chord = midi.filter(([s]) => s === 0x94);
 assert(chord.length >= 3, "a chord plays on the channel from the project");
-for (const [, , , at] of chord) assert(at !== null && at % 1 === 0, `on a beat, not at ${at}`);
+for (const [, , , at, port] of chord) {
+  assert.equal(port, 1, "from the right hand");
+  assert(at !== null && at % 1 === 0, `on a beat, not at ${at}`);
+}
 await page.mouse.up();
 await page.waitForTimeout(700);
+
+// The volume hand, with the mouse over the loop on the left: a riff on the left hand's output.
+await take();
+await page.mouse.move(150, 400);
+await page.mouse.down();
+await page.waitForTimeout(1500);
+await page.mouse.up();
+await page.waitForTimeout(700);
+midi = await take();
+const riff = notes(midi, 0x90).filter(([, , , , port]) => port === 0);
+assert(riff.length >= 2, "the left hand plays a melody on its own output");
+assert(riff.every(([s]) => s === 0x90), "on channel 1");
+assert.equal(riff.length, notes(midi, 0x80).filter(([, , , , port]) => port === 0).length);
+
+// Only the left hand: nothing from the right one.
+await page.evaluate(() =>
+  window.host(
+    `state ${JSON.stringify({ "thereminen:settings:v1": JSON.stringify({ midiHands: "left" }) })}`,
+  ),
+);
+await page.waitForTimeout(300);
+await take();
+await page.keyboard.press("a");
+await page.mouse.move(680, 400);
+await page.mouse.down();
+await page.waitForTimeout(400);
+await page.mouse.up();
+assert.deepEqual(notes(await take(), 0x90), []);
+await page.evaluate(() => window.host(`state {}`));
+await page.waitForTimeout(300);
 
 // Mute lets go of everything.
 await take();
@@ -122,7 +159,7 @@ await page.keyboard.down("a");
 await page.getByRole("button", { name: "Mute MIDI" }).click();
 await page.keyboard.up("a");
 midi = await take();
-assert.deepEqual(midi.map((m) => m.slice(0, 2)), [[0x90, 60], [0x80, 60]]);
+assert.deepEqual(midi.map((m) => m.slice(0, 2)), [[0x91, 60], [0x81, 60]]);
 await page.getByRole("button", { name: "Unmute MIDI" }).click();
 
 await page.getByRole("button", { name: "Settings", exact: true }).click();

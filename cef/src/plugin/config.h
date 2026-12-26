@@ -30,6 +30,8 @@
 #define PLUG_LATENCY 0
 #define PLUG_DOES_MIDI_IN 1
 #define PLUG_DOES_MIDI_OUT 1
+// See patches/iPlug2-midi-ports.patch. The order is that of the ports in MidiSchedule.h.
+#define PLUG_MIDI_OUT_PORTS "Left hand", "Right hand"
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 1

@@ -26,15 +26,31 @@ They aren't signed, so Windows warns the first time: choose *More info*, *Run an
    takes MIDI from plugins.
 3. Press *Play with camera*, or *Play by touch* for the mouse.
 
-| From | Channel | Sends |
-| --- | --- | --- |
-| Theremin | 1 | Notes of the scale, or one note with pitch bend. The volume hand is CC 11. |
-| Chords, strums and beats | 2 | Notes |
-| Melody | 3 | Notes |
-| Computer keyboard | 1 | Notes |
+Each hand has a MIDI output of its own, and can play its own instrument:
 
-*Settings, Output, MIDI* changes channels, pitch bend range, legato and what the volume hand sends.
-*Gestures* chooses what pinching and tilting steer, for example brightness as CC 74.
+| Output | Channel | From | Sends |
+| --- | --- | --- | --- |
+| 1, Left hand | 1 | Its melody, volume and pinch | Notes (while chords are on), CC 11 and CC 74 |
+| 2, Right hand | 2 | The theremin | Notes of the scale, or one note with pitch bend. The volume is CC 11. |
+| 2, Right hand | 3 | Chords and strums | Notes |
+| 2, Right hand | 2 | The computer keyboard | Notes |
+
+The left hand's volume goes to both outputs, because the theremin has no other volume. The outputs
+follow your real hands: with the theremin set up for left-handed playing, they trade places.
+
+Not every DAW has a second MIDI output for plugins. *Settings, Output, MIDI, The hands' MIDI outputs*
+is for those: both hands on the first output, where the channels tell them apart, or one hand only,
+to load the plugin on two tracks. The last one works in every DAW that takes MIDI from plugins, but
+tracks your hands twice. A DAW that turns on only the first output gets both hands there. From what
+their makers and users write, not tested here:
+
+- REAPER: VST3 has both outputs after *Map REAPER MIDI buses to VST3 MIDI buses* in the plugin's
+  menu. CLAP has one.
+- Bitwig Studio: CLAP has both.
+- Ableton Live: puts all MIDI from a plugin on channel 1. Load the plugin twice.
+
+The same settings change channels, pitch bend range, legato and what the volume hand sends.
+*Gestures* chooses what pinching and tilting steer.
 
 While the DAW plays, chords, patterns and beats keep its tempo and bars, and notes on a beat land
 exactly on it, unless the computer draws fewer than about 25 pictures a second. While the DAW is
@@ -71,7 +87,7 @@ Messages, as text. Positions are in quarter notes; an empty one means now.
 | --- | --- |
 | To the page | `transport <playing> <tempo> <position> <bar start> <numerator> <denominator> <age in ms>` |
 | To the page | `state <JSON>`: the settings from the project |
-| From the page | `midi <status>,<data 1>,<data 2>,<position>;…` |
+| From the page | `midi <status>,<data 1>,<data 2>,<position>,<output, 0 or 1>;…` |
 | From the page | `state <JSON>`, `silence` |
 | From the web view | `window <window> <parking window>` |
 
@@ -87,7 +103,8 @@ cmake --build cef/build --config Release --parallel
 cef/scripts/package.sh cef/build 1.0.0
 ```
 
-CEF comes from the NuGet packages of the CefSharp project, which hold the official builds.
+iPlug2 has one MIDI output, and `patches/` gives it more. CEF comes from the NuGet packages of the
+CefSharp project, which hold the official builds.
 
 Tests: `web/build.mjs --check` and `web/test.mjs` for the page, `ctest` for the timing, and with
 `-DSPACEMIN_HOST_TESTS=ON` also `tests/host.test.mjs`, which plays the plugin in a small DAW.
