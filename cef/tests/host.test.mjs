@@ -197,9 +197,10 @@ async function test() {
   await page.mouse.move(680, 400);
   await page.mouse.down();
   await host.tell("close");
-  await wait(1000);
+  await wait(500);
   host.take();
-  await wait(1500);
+  await page.mouse.move(560, 400, { steps: 10 });
+  await wait(1000);
   assert(of(host.take(), 0x90).length > 0, "notes without a window");
   await host.tell("open");
   await until("page in the window", async () => (await inner()) === "960x640", 10);
