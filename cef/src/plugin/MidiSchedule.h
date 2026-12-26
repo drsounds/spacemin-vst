@@ -144,7 +144,7 @@ class MidiSchedule {
   }
 
  private:
-  /** Seconds. The page sends 40 ms ahead. */
+  /** Seconds. The page works 60 ms ahead. */
   static constexpr double kLongestWait = 0.25;
 
   void remember(const MidiEvent& e) {

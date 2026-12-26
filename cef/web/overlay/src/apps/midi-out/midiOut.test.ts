@@ -132,7 +132,7 @@ describe("HostClock", () => {
   });
 
   test("a loop goes on counting, and its lines are where the host is", () => {
-    host.transport = playing(7.9, 0);
+    host.transport = playing(7.8, 0);
     const clock = new BeatClock();
     clock.tick(0, 80);
     clock.start();

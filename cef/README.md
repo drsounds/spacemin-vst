@@ -36,8 +36,9 @@ They aren't signed, so Windows warns the first time: choose *More info*, *Run an
 *Settings, Output, MIDI* changes channels, pitch bend range, legato and what the volume hand sends.
 *Gestures* chooses what pinching and tilting steer, for example brightness as CC 74.
 
-While the DAW plays, chords, patterns and beats keep its tempo and bars, and notes on a beat arrive
-on the sample. While it is stopped, your first note is the first beat.
+While the DAW plays, chords, patterns and beats keep its tempo and bars, and notes on a beat land
+exactly on it, unless the computer draws fewer than about 25 pictures a second. While the DAW is
+stopped, your first note is the first beat.
 
 Settings are saved in the DAW's project. Presets, theme and language are shared by all instances.
 The parameter *Play with window closed* decides if the camera stays on without the window.
@@ -61,7 +62,7 @@ by all instances in all DAWs. If it stops, the DAW doesn't. Its window is put in
 window, and off the screen while that is closed.
 
 `web/build.mjs` takes Thereminen at the commit in `web/thereminen.ref`, leaves out the apps that make
-sound, and adds `web/overlay`, a Thereminen app that sends MIDI. The page works 40 ms ahead and says
+sound, and adds `web/overlay`, a Thereminen app that sends MIDI. The page works 60 ms ahead and says
 where in the song each note belongs, and the plugin puts it there.
 
 Messages, as text. Positions are in quarter notes; an empty one means now.

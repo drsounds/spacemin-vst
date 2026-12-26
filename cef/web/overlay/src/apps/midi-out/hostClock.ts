@@ -16,7 +16,7 @@ export type Transport = {
  * The clock runs this many seconds ahead of the host. What is decided on a line of the grid is
  * sent with the line's position, and has time to reach the host before the host gets there.
  */
-export const AHEAD = 0.04;
+export const AHEAD = 0.06;
 /** Riffs and grids are all made of half beats. */
 const LINE = 0.5;
 /** Going back less than this is an inexact clock, more is a loop or a jump. */
