@@ -1,0 +1,160 @@
+#include "Harmony.h"
+
+#include <limits>
+
+namespace spacemin {
+
+namespace {
+
+/** The bass takes the root in this octave, and the chord lies above it. */
+constexpr int kBassLow = 40;
+constexpr int kChordLow = 52;
+/** Lowest root of a melody: right above the chords. */
+constexpr int kMelodyLow = kChordTop + 1;
+
+/** Which steps of the scale, counted from the chord's own root, make up the chord. */
+Few<int, 4> formatSteps(ChordFormat format) {
+  switch (format) {
+    case ChordFormat::Seventh: return {0, 2, 4, 6};
+    // The fifth is left out: it only thickens the sound.
+    case ChordFormat::Ninth: return {0, 2, 6, 8};
+    case ChordFormat::Sixth: return {0, 2, 4, 5};
+    case ChordFormat::Sus2: return {0, 1, 4};
+    case ChordFormat::Sus4: return {0, 3, 4};
+    case ChordFormat::Fifth: return {0, 4};
+    default: return {0, 2, 4};
+  }
+}
+
+/** Where each chord likes to go, the strongest move first. */
+const Few<int, 5> kMoves[7] = {
+  {3, 4, 5, 1, 2}, {4, 6, 3}, {5, 3, 1}, {4, 0, 1}, {0, 5, 3}, {3, 1, 4, 2}, {0, 2, 5},
+};
+
+}  // namespace
+
+const std::array<int, 7>& chordScaleSteps(ChordScale scale) {
+  static const std::array<int, 7> steps[] = {
+    {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}, {0, 2, 3, 5, 7, 9, 11},
+    {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 6, 7, 9, 11}, {0, 2, 4, 5, 7, 9, 10},
+  };
+  return steps[static_cast<int>(scale)];
+}
+
+Degrees progressionDegrees(Progression progression) {
+  switch (progression) {
+    case Progression::I_V_VI_IV: return {0, 4, 5, 3};
+    case Progression::I_VI_IV_V: return {0, 5, 3, 4};
+    case Progression::II_V_I: return {1, 4, 0};
+    case Progression::VI_IV_I_V: return {5, 3, 0, 4};
+    case Progression::I_VII_VI_V: return {0, 6, 5, 4};
+    case Progression::I_IV_VII_III_VI_II_V: return {0, 3, 6, 2, 5, 1, 4};
+    case Progression::I_II_III_IV_V_VI_VII: return {0, 1, 2, 3, 4, 5, 6};
+    default: return {};
+  }
+}
+
+int stepSemitones(int step, ChordScale scale) {
+  const int inOctave = mod(step, 7);
+  return chordScaleSteps(scale)[inOctave] + 12 * ((step - inOctave) / 7);
+}
+
+int chordRoot(int degree, const Key& key) { return mod(key.root + stepSemitones(degree, key.scale), 12); }
+
+NoteSet chordNotes(int degree, const Key& key, ChordFormat format) {
+  const int root = stepSemitones(degree, key.scale);
+  NoteSet out;
+  out.root = chordRoot(degree, key);
+  // Kept as they are stacked, a ninth above the octave: voiceChord and the pitch pull fold them.
+  for (int step : formatSteps(format)) out.steps.push(stepSemitones(degree + step, key.scale) - root);
+  return out;
+}
+
+std::string chordName(int degree, const Key& key, ChordFormat format) {
+  const std::string root = noteLetter(chordRoot(degree, key));
+  if (format == ChordFormat::Sus2) return root + "sus2";
+  if (format == ChordFormat::Sus4) return root + "sus4";
+  if (format == ChordFormat::Fifth) return root + "5";
+  const NoteSet full = chordNotes(degree, key, ChordFormat::Seventh);
+  const int third = full.steps[1], fifth = full.steps[2], seventh = full.steps[3];
+  const bool diminished = third == 3 && fifth == 6;
+  std::string triad;
+  if (third == 3) triad = diminished ? "\u00B0" : "m";
+  else if (fifth == 8) triad = "+";
+  else if (fifth == 6) triad = "(b5)";
+  if (format == ChordFormat::Triad) return root + triad;
+  if (format == ChordFormat::Sixth) return root + triad + "6";
+  const std::string top = format == ChordFormat::Ninth ? "9" : "7";
+  if (diminished) return root + (seventh == 9 ? "\u00B0" : "\u00F8") + top;
+  return root + triad + (seventh == 11 ? "maj" + top : top);
+}
+
+int nextFitting(int degree, const Key& key, ChordFormat format, const double* note, const Few<int, 3>& recent) {
+  int best = 0;
+  double bestScore = std::numeric_limits<double>::infinity();
+  int rank = 0;
+  for (int to : kMoves[degree]) {
+    bool holds = false;
+    if (note) {
+      const NoteSet chord = chordNotes(to, key, format);
+      for (int step : chord.steps)
+        holds |= mod(chord.root + step - static_cast<int>(std::lround(*note)), 12) == 0;
+    }
+    const double score = rank++ - (holds ? 2.5 : 0) + (recent.contains(to) ? 1.5 : 0);
+    if (score < bestScore) {
+      bestScore = score;
+      best = to;
+    }
+  }
+  return best;
+}
+
+Chord voiceChord(const NoteSet& chord, const Chord& before) {
+  Few<int, 4> pitches;
+  for (int step : chord.steps) {
+    const int pitch = mod(chord.root + step, 12);
+    if (!pitches.contains(pitch)) pitches.push(pitch);
+  }
+  Few<int, 4> from{57, 60, 64};
+  if (before.size() > 1) {
+    from.clear();
+    for (int i = 1; i < before.size(); i++) from.push(before[i]);
+  }
+  Few<int, 4> best;
+  double bestMove = std::numeric_limits<double>::infinity();
+  for (int low = kChordLow; low <= kChordTop - 11; low++) {
+    if (!pitches.contains(low % 12)) continue;
+    Few<int, 4> notes;
+    for (int p : pitches) notes.push(low + mod(p - low, 12));
+    std::sort(notes.begin(), notes.end());
+    double move = std::abs(notes[0] - from[0]) * 0.5;
+    for (int n : notes) {
+      int nearest = 128;
+      for (int f : from) nearest = std::min(nearest, std::abs(f - n));
+      move += nearest;
+    }
+    if (move < bestMove) {
+      bestMove = move;
+      best = notes;
+    }
+  }
+  Chord out{kBassLow + mod(chord.root - kBassLow, 12)};
+  for (int n : best) out.push(n);
+  return out;
+}
+
+Chord moveNotes(Chord chord, int by) {
+  if (chord.size() < 2) return chord;
+  for (int i = 0; i < std::abs(by); i++) {
+    if (by > 0) chord.push(chord.remove(1) + 12);
+    else if (chord.back() - 12 > chord[0]) chord.insert(1, chord.remove(chord.size() - 1) - 12);
+  }
+  return chord;
+}
+
+int melodyNote(int degree, int step, const Key& key) {
+  const int base = kMelodyLow + mod(chordRoot(degree, key) - kMelodyLow, 12);
+  return base + stepSemitones(degree + step, key.scale) - stepSemitones(degree, key.scale);
+}
+
+}  // namespace spacemin
