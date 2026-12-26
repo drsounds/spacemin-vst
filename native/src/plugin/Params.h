@@ -67,6 +67,8 @@ enum Param {
   kSmoothing,
   kCameraFov,
   kHandsVisible,
+  // Added later
+  kHandPorts,
   kNumParams
 };
 
@@ -75,6 +77,7 @@ void defineParams(iplug::IPluginBase& plugin);
 const char* helpFor(int param);
 
 Settings readSettings(const iplug::IPluginBase& plugin);
+HandPorts readHandPorts(const iplug::IPluginBase& plugin);
 CameraTracker::Options readCameraOptions(const iplug::IPluginBase& plugin);
 
 }  // namespace spacemin

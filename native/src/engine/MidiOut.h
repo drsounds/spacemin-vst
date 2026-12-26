@@ -12,6 +12,7 @@ struct MidiEvent {
   /** Samples from the start of the block. */
   int offset;
   uint8_t status, data1, data2;
+  Port port;
 };
 
 class MidiSink {
@@ -22,8 +23,8 @@ public:
 
 /**
  * Sends notes and controllers. Remembers what it sent, so a note held by two voices on one channel
- * sounds until both let go, every note is let go on the channel it was played on, and a controller
- * is only sent when it changes.
+ * sounds until both let go, every note is let go where it was played, and a controller is only sent
+ * when it changes. Each port has channels of its own.
  */
 class MidiOut final : public NoteOutput {
 public:
@@ -34,7 +35,9 @@ public:
     mSink = &sink;
     mOffset = offset;
   }
-  void setChannel(Voice voice, int channel) { mChannels[static_cast<int>(voice)] = channel; }
+  /** Where a voice goes from now on. True if it went somewhere else before. */
+  bool route(Voice voice, Port port, int channel);
+  bool sameRoute(Voice a, Voice b) const { return mLines[static_cast<int>(a)] == mLines[static_cast<int>(b)]; }
 
   void noteOn(int note, double level, Voice voice) override;
   void noteOff(int note, Voice voice) override;
@@ -43,28 +46,29 @@ public:
   /** Puts back every controller that was moved, so the next player isn't left without volume. */
   void restControllers();
 
-  /** 0..1, on the lead's channel. */
-  void control(Controller controller, double value);
-  /** -1..1, on the lead's channel. */
-  void bend(double amount);
+  /** 0..1, where the voice goes. */
+  void control(Controller controller, double value, Voice voice);
+  /** -1..1, where the voice goes. */
+  void bend(double amount, Voice voice);
 
 private:
-  void send(int status, int channel, int data1, int data2);
-  void controlOn(int channel, Controller controller, int value);
-  void bendOn(int channel, int value);
+  // A line is one channel of one port.
+  void send(int status, int line, int data1, int data2);
+  void controlOn(int line, Controller controller, int value);
+  void bendOn(int line, int value);
 
-  static constexpr int kVoices = 3;
+  static constexpr int kVoices = 3, kLines = 16 * static_cast<int>(Port::Count);
   /** What a controller is at before anything moved it, and what it is put back to. */
   static int restingValue(Controller controller);
 
   MidiSink* mSink = nullptr;
   int mOffset = 0;
-  std::array<int, kVoices> mChannels{0, 1, 2};
-  /** For each voice, the channel a note is held on, or -1. */
+  std::array<int, kVoices> mLines{0, 1, 2};
+  /** For each voice, the line a note is held on, or -1. */
   std::array<std::array<int8_t, 128>, kVoices> mHeld;
-  std::array<std::array<uint8_t, 128>, 16> mHolders{};
-  std::array<std::array<uint8_t, static_cast<int>(Controller::Count)>, 16> mControls{};
-  std::array<int, 16> mBends{};
+  std::array<std::array<uint8_t, 128>, kLines> mHolders{};
+  std::array<std::array<uint8_t, static_cast<int>(Controller::Count)>, kLines> mControls{};
+  std::array<int, kLines> mBends{};
 };
 
 }  // namespace spacemin

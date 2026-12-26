@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "../plugin/Spacemin.h"
+#include "../midi/MidiDevices.h"
 #include "Controls.h"
 #include "Stage.h"
 
@@ -20,14 +21,14 @@ struct Tab {
 const std::vector<Tab>& tabs() {
   static const std::vector<Tab> all = {
       {"PLAY",
-       {kPitchReach, kVolumeReach, kDepthInfluence, kNoVolumeHand, kPinchToPlay, kLeftHanded, kInstrumentX, kInstrumentY,
+       {kPitchReach, kVolumeReach, kDepthInfluence, kNoVolumeHand, kPinchToPlay, kLeadLevel, kLeftHanded, kInstrumentX, kInstrumentY,
         kInstrumentDistance, kInstrumentSize, kNoteGuide, kInstrumentVisible}},
       {"TUNING", {kTuningLow, kTuningHigh, kTuningScale, kTuningRoot, kTuningCorrection, kTuningGlide}},
       {"CHORDS",
        {kChordsOn, kChordsRoot, kChordsScale, kChordsFormat, kChordsProgression, kChordsGesture, kChordsTiming, kMelodyTiming,
         kHostSync, kTempo, kMeter, kHeightMoves, kChordLead, kFingerMelodies, kRiffs}},
       {"MIDI",
-       {kLeadMode, kBendRange, kLeadChannel, kChordChannel, kMelodyChannel, kLeadLevel, kChordLevel, kMelodyLevel, kVolumeController,
+       {kHandPorts, kMelodyChannel, kLeadChannel, kChordChannel, kLeadMode, kBendRange, kChordLevel, kMelodyLevel, kVolumeController,
         kPinchVolume, kPinchPitch, kTiltPitch, kGestureAmount}},
       {"CAMERA", {kMirror, kPictureBrightness, kSmoothing, kCameraFov, kHandsVisible}},
   };
@@ -39,6 +40,21 @@ const char* groupOf(int tab) { return tabs()[tab].name; }
 void showTab(IGraphics& graphics, int shown) {
   for (int i = 0; i < static_cast<int>(tabs().size()); i++)
     graphics.ForControlInGroup(groupOf(i), [&](IControl* control) { control->Hide(i != shown); });
+}
+
+/** The ports of the system that a hand can play, after what it plays without one. */
+std::vector<PickControl::Option> systemPorts(const Spacemin& plugin, bool rightHand) {
+#ifdef APP_API
+  std::vector<PickControl::Option> options{{"", "port in Preferences"}};
+#else
+  std::vector<PickControl::Option> options{{"", "to the DAW"}};
+#endif
+  std::vector<std::string> names = midiDeviceNames();
+  const std::string chosen = plugin.systemPort(rightHand);
+  const int found = chosen.empty() ? -1 : findMidiDevice(names, chosen);
+  for (int i = 0; i < static_cast<int>(names.size()); i++) options.push_back({i == found ? chosen : names[i], names[i]});
+  if (!chosen.empty() && found < 0) options.push_back({chosen, chosen + " (missing)"});
+  return options;
 }
 
 bool cameraRuns(Spacemin& plugin) {
@@ -110,6 +126,14 @@ void layOutEditor(IGraphics& graphics, Spacemin& plugin) {
       y = row.B + 1;
       return row;
     };
+    if (tabs()[i].params.front() == kHandPorts) {
+      for (const bool right : {false, true})
+        g->AttachControl(new PickControl(
+                             next(), right ? "RIGHT HAND" : "LEFT HAND", "", [&plugin, right] { return systemPorts(plugin, right); },
+                             [&plugin, right] { return plugin.systemPort(right); },
+                             [&plugin, right](const std::string& name) { plugin.chooseSystemPort(right, name); }),
+                         iplug::kNoTag, groupOf(i));
+    }
     if (tabs()[i].params.back() == kHandsVisible) {
       g->AttachControl(new PickControl(
                            next(), "CAMERA", "no camera found",

@@ -25,6 +25,21 @@ enum class LeadMode { Auto, Bend, Notes, Count };
 /** The controllers a volume or a gesture can be sent as. */
 enum class Controller { None, ModWheel, Breath, Volume, Expression, Resonance, Brightness, Reverb, Chorus, Pressure, Count };
 
+/** Where a hand's MIDI goes: the plugin's two outputs, a port in the system for each hand, or nowhere. */
+enum class Port { First, Second, SystemLeft, SystemRight, Nowhere, Count };
+
+/** What the plugin sends to the host. */
+enum class HandPorts { Each, Together, LeftOnly, RightOnly, Count };
+
+inline Port portOf(HandPorts ports, bool rightHand) {
+  switch (ports) {
+    case HandPorts::Each: return rightHand ? Port::Second : Port::First;
+    case HandPorts::LeftOnly: return rightHand ? Port::Nowhere : Port::First;
+    case HandPorts::RightOnly: return rightHand ? Port::First : Port::Nowhere;
+    default: return Port::First;
+  }
+}
+
 /** Everything that can be set, in the units shown to the user. */
 struct Settings {
   // The theremin
@@ -57,8 +72,9 @@ struct Settings {
   int meter = 4;
   Timing chordTiming = Timing::Beat, melodyTiming = Timing::Half;
 
-  // MIDI. Channels count from 0.
-  int leadChannel = 0, chordChannel = 1, melodyChannel = 2;
+  // MIDI. Channels count from 0. The pitch hand plays the theremin and the chords, the volume hand the melodies.
+  Port pitchPort = Port::Second, volumePort = Port::First;
+  int leadChannel = 1, chordChannel = 2, melodyChannel = 0;
   LeadMode leadMode = LeadMode::Auto;
   int bendRange = 2;
   Controller volumeController = Controller::Expression;

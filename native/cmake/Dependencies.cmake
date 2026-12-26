@@ -46,6 +46,7 @@ spacemin_fetch(iplug2
   eeba7c81268fc2a4e7f7715124fae774621a6ba4c50144234c88080b5c48e1c7)
 set(IPLUG2_DIR ${iplug2_SOURCE_DIR})
 set(sdks ${IPLUG2_DIR}/Dependencies/IPlug)
+include(${CMAKE_CURRENT_LIST_DIR}/PatchIPlug.cmake)
 # Reads the photos in the tests.
 set(stb_SOURCE_DIR ${IPLUG2_DIR}/Dependencies/IGraphics/NanoVG/src)
 

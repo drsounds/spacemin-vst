@@ -71,7 +71,7 @@ private:
                   const Reading& reading, const ChordOptions& options);
   void playLead(double seconds, const Reading& reading, const Settings& s);
   void setLeadNote(int note, double level);
-  void sendControllers(double seconds, const Hands& hands, const Settings& s);
+  void sendControllers(double seconds, const Hands& hands, const Reading& reading, const Settings& s);
   void letGo();
 
   MidiOut mOut;
