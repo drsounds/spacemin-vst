@@ -1,0 +1,162 @@
+# The version of the plugin that shows the web app (cef/), for Windows: a zip file and an installer,
+# at the bottom of the run's page. A tag like cef-v1.0.0 also puts them on the Releases page.
+name: Web app plugin for Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["cef-v*"]
+    paths: ["cef/**", ".github/workflows/cef-windows.yml"]
+  pull_request:
+    paths: ["cef/**", ".github/workflows/cef-windows.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: cef-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PLAYWRIGHT: "1.63.0"
+
+jobs:
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build and check
+        run: node cef/web/build.mjs build/web --check
+      - name: Play it in a browser
+        run: |
+          npm install --no-save --prefix cef/web "playwright@$PLAYWRIGHT"
+          cef/web/node_modules/.bin/playwright install --with-deps chromium
+          node cef/web/test.mjs build/web build/pictures
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-app
+          path: build/web
+          include-hidden-files: true
+          retention-days: 7
+
+  plugin:
+    name: Plugin
+    needs: web
+    # Its Visual Studio is the one that CEF's C++ library was made with.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-app
+          path: cef/build/web
+      - uses: actions/cache@v6
+        with:
+          path: cef/dependencies
+          key: cef-dependencies-${{ hashFiles('cef/scripts/fetch-dependencies.sh') }}
+      - name: Get CEF, iPlug2 and the plugin formats
+        run: cef/scripts/fetch-dependencies.sh
+
+      - name: Build
+        run: |
+          cmake -S cef -B cef/build -G "Visual Studio 17 2022" -A x64 -DSPACEMIN_HOST_TESTS=ON
+          cmake --build cef/build --config Release --parallel
+      - name: Test the timing of the MIDI
+        run: ctest --test-dir cef/build -C Release --output-on-failure
+
+      - name: Steinberg's validator
+        run: cef/build/tests/validator.exe cef/build/out/SpaceminWeb.vst3
+      - name: CLAP validator
+        run: |
+          curl -fsSL --retry 3 -o clap-validator.zip \
+            https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip
+          echo "68cdbe51c05489542b5420a870b7159b4cb352b5ce5c486f9bd8a9b49b75bdda  clap-validator.zip" | sha256sum -c
+          7z x -y clap-validator.zip -oclap-validator > /dev/null
+          # The test left out changes the parameters that can be automated and wants to see a change.
+          # This plugin has none.
+          ./clap-validator/clap-validator.exe validate --only-failed --invert-filter \
+            --test-filter '^state-reproducibility-flush$' cef/build/out/SpaceminWeb.clap
+      - name: Play it in a small DAW
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --prefix cef/tests "playwright@$PLAYWRIGHT"
+          node cef/tests/host.test.mjs cef/build cef/build/pictures
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-pictures
+          path: cef/build/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Make the zip file and the installer
+        run: |
+          export PATH="$PATH:/c/Program Files (x86)/NSIS"
+          version=$(sed -nE 's/^project\(SpaceminWeb VERSION ([0-9.]+).*/\1/p' cef/CMakeLists.txt)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "cef-v$version" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't fit version $version in cef/CMakeLists.txt"
+            exit 1
+          fi
+          cef/scripts/package.sh cef/build "$version"
+      - name: Install and uninstall
+        shell: pwsh
+        run: |
+          $setup = Get-Item cef/build/downloads/*-setup.exe
+          $vst3 = "$env:CommonProgramFiles\VST3\SpaceminWeb.vst3"
+          $clap = "$env:CommonProgramFiles\CLAP\SpaceminWeb.clap"
+          $p = Start-Process $setup /S -Wait -PassThru
+          if ($p.ExitCode) { throw "The installer ended with $($p.ExitCode)" }
+          foreach ($file in "$vst3\Contents\x86_64-win\SpaceminWeb.vst3", "$vst3\Contents\Resources\WebView\SpaceminWebView.exe", "$vst3\Contents\Resources\WebView\web\index.html", $clap) {
+            if (-not (Test-Path $file)) { throw "$file is missing" }
+          }
+          # _?= makes it wait until it has finished.
+          Start-Process "$env:ProgramFiles\Spacemin Web\Uninstall.exe" '/S', "_?=$env:ProgramFiles\Spacemin Web" -Wait
+          foreach ($file in $vst3, $clap) {
+            if (Test-Path $file) { throw "$file is still there" }
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SpaceminWeb-installer
+          path: cef/build/downloads/*-setup.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SpaceminWeb-plugins
+          path: cef/build/package
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: release-files
+          path: cef/build/downloads
+          compression-level: 0
+          retention-days: 1
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: plugin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Spacemin Web ${GITHUB_REF_NAME#cef-v}" --generate-notes ./*.zip ./*.exe

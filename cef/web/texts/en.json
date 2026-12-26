@@ -1,0 +1,78 @@
+{
+  "splash": {
+    "tagline": "Play your DAW with your hands in the air. The camera sees them, and the plugin sends MIDI."
+  },
+  "hud": {
+    "mute": "Mute MIDI",
+    "unmute": "Unmute MIDI"
+  },
+  "settings": {
+    "categories": {
+      "sound": "OUTPUT"
+    },
+    "apps": {
+      "hint": "Switch parts of the instrument on and off. A part that is off sends nothing and uses no power."
+    },
+    "groups": {
+      "tone": {
+        "label": "MIDI",
+        "desc": "Channels, pitch bend, expression and host tempo"
+      },
+      "app": {
+        "desc": "Language"
+      }
+    }
+  },
+  "gestures": {
+    "hint": "Choose what each gesture steers while you play. It is sent as the MIDI controller in brackets, on the theremin's channel.",
+    "target": {
+      "filter": "brightness (CC 74)",
+      "vibrato": "vibrato (CC 1)",
+      "grainPosition": "general 1 (CC 16)",
+      "grainSize": "general 2 (CC 17)",
+      "grainMix": "general 3 (CC 18)",
+      "irMix": "general 4 (CC 19)",
+      "reverbMix": "reverb (CC 91)"
+    }
+  },
+  "chords": {
+    "timingHint": "Keeps you in time: a new chord, or a new place of the hand, takes effect on the next beat or bar, and where the hand is right then decides. While the host plays, the beat is the host's. Otherwise the first note is the first beat."
+  },
+  "dial": {
+    "midiFollowHost": "FOLLOW THE HOST'S TEMPO AND BEAT",
+    "midiLeadMode": "THEREMIN PLAYS",
+    "midiBendRange": "PITCH BEND RANGE",
+    "midiLegato": "LEGATO",
+    "midiExpression": "VOLUME HAND SENDS",
+    "midiLeadChannel": "THEREMIN CHANNEL",
+    "midiChordChannel": "CHORD CHANNEL",
+    "midiMelodyChannel": "MELODY CHANNEL",
+    "midiKeysChannel": "KEYS CHANNEL"
+  },
+  "apps": {
+    "midi-out": {
+      "name": "MIDI",
+      "desc": "Sends what you play to the host as MIDI."
+    }
+  },
+  "midiOut": {
+    "hint": "This plugin makes no sound. Send its MIDI to an instrument in your DAW.",
+    "noHost": "No tempo from the host yet.",
+    "host": "Host tempo: {{bpm}} BPM",
+    "leadMode": {
+      "notes": "separate notes",
+      "bend": "a note with pitch bend"
+    },
+    "semitones": "{{count}} semitones",
+    "bendHint": "Set the same range in the synth, or it will play out of tune.",
+    "expression": {
+      "cc11": "expression (CC 11)",
+      "cc7": "volume (CC 7)",
+      "cc2": "breath (CC 2)",
+      "cc1": "modulation (CC 1)",
+      "pressure": "channel pressure",
+      "velocity": "velocity only"
+    },
+    "gestures": "What pinching and tilting send is under Gestures."
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "splash": {
+    "tagline": "Spela din DAW med händerna i luften. Kameran ser dem, och pluginet skickar MIDI."
+  },
+  "hud": {
+    "mute": "Tysta MIDI",
+    "unmute": "Slå på MIDI"
+  },
+  "settings": {
+    "categories": {
+      "sound": "UTGÅNG"
+    },
+    "apps": {
+      "hint": "Slå på och av delar av instrumentet. En del som är av skickar inget och drar ingen ström."
+    },
+    "groups": {
+      "tone": {
+        "label": "MIDI",
+        "desc": "Kanaler, pitchbend, uttryck och värdens tempo"
+      },
+      "app": {
+        "desc": "Språk"
+      }
+    }
+  },
+  "gestures": {
+    "hint": "Välj vad varje gest styr medan du spelar. Det skickas som MIDI-kontrollern inom parentes, på thereminens kanal.",
+    "target": {
+      "filter": "ljusstyrka (CC 74)",
+      "vibrato": "vibrato (CC 1)",
+      "grainPosition": "allmän 1 (CC 16)",
+      "grainSize": "allmän 2 (CC 17)",
+      "grainMix": "allmän 3 (CC 18)",
+      "irMix": "allmän 4 (CC 19)",
+      "reverbMix": "efterklang (CC 91)"
+    }
+  },
+  "chords": {
+    "timingHint": "Håller dig i takt: ett nytt ackord, eller en ny plats för handen, börjar gälla på nästa slag eller takt, och var handen är just då avgör. Medan värden spelar är slaget värdens. Annars är första tonen första slaget."
+  },
+  "dial": {
+    "midiFollowHost": "FÖLJ VÄRDENS TEMPO OCH SLAG",
+    "midiLeadMode": "THEREMINEN SPELAR",
+    "midiBendRange": "PITCHBENDENS OMFÅNG",
+    "midiLegato": "LEGATO",
+    "midiExpression": "VOLYMHANDEN SKICKAR",
+    "midiLeadChannel": "THEREMINENS KANAL",
+    "midiChordChannel": "ACKORDENS KANAL",
+    "midiMelodyChannel": "MELODINS KANAL",
+    "midiKeysChannel": "TANGENTERNAS KANAL"
+  },
+  "apps": {
+    "midi-out": {
+      "name": "MIDI",
+      "desc": "Skickar det du spelar till värden som MIDI."
+    }
+  },
+  "midiOut": {
+    "hint": "Det här pluginet låter inte själv. Skicka dess MIDI till ett instrument i din DAW.",
+    "noHost": "Inget tempo från värden än.",
+    "host": "Värdens tempo: {{bpm}} BPM",
+    "leadMode": {
+      "notes": "separata toner",
+      "bend": "en ton med pitchbend"
+    },
+    "semitones": "{{count}} halvtoner",
+    "bendHint": "Ställ in samma omfång i synten, annars spelar den falskt.",
+    "expression": {
+      "cc11": "uttryck (CC 11)",
+      "cc7": "volym (CC 7)",
+      "cc2": "andning (CC 2)",
+      "cc1": "modulation (CC 1)",
+      "pressure": "kanaltryck",
+      "velocity": "bara anslag"
+    },
+    "gestures": "Vad nyp och lutning skickar står under Gester."
+  }
+}
