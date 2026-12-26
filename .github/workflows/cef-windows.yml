@@ -100,6 +100,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: TEMPORARY pictures in the log
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($f in Get-ChildItem cef/build/pictures/*.png) {
+            $b = [System.Drawing.Image]::FromFile($f.FullName)
+            $m = New-Object System.IO.MemoryStream
+            $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $t = [Convert]::ToBase64String($m.ToArray())
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { "PIC $($f.BaseName) " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+          }
+
       - name: Make the zip file and the installer
         run: |
           export PATH="$PATH:/c/Program Files (x86)/NSIS"

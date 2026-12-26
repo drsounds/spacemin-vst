@@ -118,6 +118,9 @@ async function play(page, milliseconds) {
   await wait(milliseconds);
 }
 
+/** What went wrong in the pages. */
+const problems = [];
+
 async function test() {
   step("The window opens with the web app in it");
   const host = new Host();
@@ -127,7 +130,6 @@ async function test() {
     chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => null),
   );
   const page = await until("page", () => pages().find((p) => p.url().includes("spacemin")));
-  const problems = [];
   page.on("pageerror", (e) => problems.push(String(e)));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   await page.getByRole("button", { name: "Play by touch" }).waitFor();
@@ -153,8 +155,14 @@ async function test() {
   assert(of(midi, 0x90).length > 1, "several notes");
   assert.deepEqual(hanging(midi), [], "all of them end");
 
-  step("Chords keep the DAW's beat");
+  step("The page hears the DAW's tempo");
   await host.tell("play");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("Channels, pitch bend", { exact: false }).click();
+  await page.getByText("Host tempo: 120 BPM").waitFor({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Close settings" }).first().click();
+
+  step("Chords keep the DAW's beat");
   const chordsOn = { ...(await settingsOf(page)), chordsOn: true, midiChordChannel: 5 };
   // As when a project is loaded: what the plugin saves comes back as it was.
   await page.evaluate(
@@ -248,6 +256,19 @@ try {
   console.log("The plugin plays in a DAW");
 } catch (e) {
   console.error(e);
+  console.error("In the pages:", problems);
   screen("failed");
+  for (const page of browser ? pages() : [])
+    console.error(
+      await page
+        .evaluate(async () => ({
+          url: location.href,
+          // What the web view has from the plugin, and what the page has.
+          given: await (await fetch("/plugin/state.js")).text(),
+          own: window.spaceminState,
+          text: document.body.innerText.slice(0, 1000),
+        }))
+        .catch(String),
+    );
 }
 process.exit(ended ? 0 : 1);
