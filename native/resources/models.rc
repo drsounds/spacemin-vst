@@ -1,0 +1,7 @@
+// The hand model, see src/tracking/Models.cpp
+#include "resource.h"
+
+IDR_DETECTOR_PARAM  RCDATA "..\\models\\hand_detector.param"
+IDR_DETECTOR_BIN    RCDATA "..\\models\\hand_detector.bin"
+IDR_LANDMARKS_PARAM RCDATA "..\\models\\hand_landmarks.param"
+IDR_LANDMARKS_BIN   RCDATA "..\\models\\hand_landmarks.bin"

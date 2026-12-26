@@ -1,0 +1,153 @@
+name: Native plugin (Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["native-v*"]
+    paths: ["native/**", ".github/workflows/native-windows.yml"]
+  pull_request:
+    paths: ["native/**", ".github/workflows/native-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -S native -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test the music, the hand tracking and the camera code
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Collect the files
+        id: stage
+        run: |
+          cmake --install build --config Release --prefix stage
+          version=$(sed -n 's/^#define PLUG_VERSION_STR "\(.*\)"/\1/p' native/config.h)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=Spacemin-$version-windows-x64" >> "$GITHUB_OUTPUT"
+          find stage -type f
+
+      - name: Build Steinberg's VST 3 validator
+        run: |
+          git clone --quiet --depth 1 --branch v3.8.1_build_84 --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk.git validator-sdk
+          cmake -S validator-sdk -B validator-build -A x64 -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF
+          cmake --build validator-build --config Release --target validator --parallel
+
+      - name: Validate the VST 3 plugin
+        run: |
+          validator=$(find validator-build -name validator.exe | head -1)
+          "$validator" stage/Spacemin.vst3
+
+      - name: Validate the CLAP plugin
+        run: |
+          curl -fsSL -o clap-validator.zip https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip
+          echo "68cdbe51c05489542b5420a870b7159b4cb352b5ce5c486f9bd8a9b49b75bdda  clap-validator.zip" | sha256sum --check
+          7z x -y clap-validator.zip > /dev/null
+          ./clap-validator.exe validate stage/Spacemin.clap
+
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis --no-progress -y; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & $makensis /V2 "/DVERSION=${{ steps.stage.outputs.version }}" "/DSTAGE=$PWD\stage" "/DOUTPUT=$PWD\dist\${{ steps.stage.outputs.name }}-setup.exe" native\installer\spacemin.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Install and uninstall with it
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist\*-setup.exe").Path
+          $files = "$env:CommonProgramFiles\VST3\Spacemin.vst3\Contents\x86_64-win\Spacemin.vst3", "$env:CommonProgramFiles\CLAP\Spacemin.clap", "$env:ProgramFiles\Spacemin\Spacemin.exe"
+          Start-Process -Wait $setup /S
+          foreach ($file in $files) { if (-not (Test-Path $file)) { throw "$file wasn't installed" } }
+          # The uninstaller runs from a copy of itself unless it is told where it is.
+          Start-Process -Wait "$env:ProgramFiles\Spacemin\Uninstall.exe" "/S _?=$env:ProgramFiles\Spacemin"
+          foreach ($file in $files) { if (Test-Path $file) { throw "$file is still there" } }
+
+      - name: Make the zip
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Compress-Archive -Path stage\* -DestinationPath "dist\${{ steps.stage.outputs.name }}.zip"
+
+      # The machine has no graphics card, so Mesa draws in software. It would choose Direct3D itself, which
+      # fails here.
+      - name: Open the app and take a picture of it
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          curl.exe -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          if ((Get-FileHash mesa.7z).Hash -ne "13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c") { throw "Not the Mesa it should be" }
+          7z e -y -oapp mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
+          Copy-Item stage\Spacemin.exe app
+          $app = Start-Process -PassThru app\Spacemin.exe "--screenshot $PWD\screenshot.png"
+          $null = $app.Handle
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "It never finished" }
+          if (-not (Test-Path screenshot.png)) { throw "No picture, exit code $($app.ExitCode)" }
+          Add-Type -AssemblyName System.Drawing
+          $picture = [System.Drawing.Bitmap]::FromFile("$PWD\screenshot.png")
+          $colours = @{}
+          for ($x = 0; $x -lt $picture.Width; $x += 7) { for ($y = 0; $y -lt $picture.Height; $y += 7) { $colours[$picture.GetPixel($x, $y).ToArgb()] = 1 } }
+          "$($picture.Width) x $($picture.Height), $($colours.Count) colours"
+          if ($colours.Count -lt 50) { throw "The window is empty" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.stage.outputs.name }}-setup
+          path: dist/*-setup.exe
+          if-no-files-found: error
+
+      # GitHub zips this one itself.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.stage.outputs.name }}
+          path: stage
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshot
+          path: screenshot.png
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: release
+          path: dist
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/native-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Spacemin ${GITHUB_REF_NAME#native-v} (native)" --generate-notes
