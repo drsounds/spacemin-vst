@@ -9,12 +9,11 @@ VST3 and CLAP, for 64-bit Windows 10 and 11, made with [iPlug2](https://github.c
 
 ## Install
 
-Downloads are at the bottom of each run of
-[Web app plugin for Windows](https://github.com/drsounds/spacemin-vst/actions/workflows/cef-windows.yml)
-(you have to be signed in to GitHub), and on the Releases page for tagged versions:
+Each build of `main` is on the [Releases page](https://github.com/drsounds/spacemin-vst/releases), as
+*Spacemin Web*:
 
-- **SpaceminWeb-installer** installs both plugins for all users, and can be uninstalled in Windows.
-- **SpaceminWeb-plugins** is a zip file with the plugins. Its `INSTALL.txt` says where they go.
+- **SpaceminWeb-…-setup.exe** installs both plugins for all users, and can be uninstalled in Windows.
+- **SpaceminWeb-….zip** is a zip file with the plugins. Its `INSTALL.txt` says where they go.
 
 They aren't signed, so Windows warns the first time: choose *More info*, *Run anyway*.
 
@@ -124,4 +123,6 @@ Tests: `web/build.mjs --check` and `web/test.mjs` for the page, `ctest` for the 
 For a look inside a running plugin, set `SPACEMIN_WEB_DEBUG_PORT=9222` before starting the DAW and
 open `chrome://inspect` in Chrome.
 
-To release, set the version in `CMakeLists.txt` and push a tag like `cef-v1.0.0`.
+Each build of `main` becomes a release such as `cef-v1.0.0-build.19`. For one without a build number,
+set the version in `CMakeLists.txt` and push a tag like `cef-v1.0.0`. The files of a pull request are
+at the bottom of its run under Actions.

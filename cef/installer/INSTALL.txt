@@ -13,4 +13,7 @@ For 64-bit Windows 10 and 11.
 If Windows blocked the zip file, right-click it before unpacking, choose Properties, and tick
 Unblock.
 
+Spacemin Web is free software under the GNU General Public License, version 3: see LICENSE.txt. The
+source code is at https://github.com/drsounds/spacemin-vst
+
 The licences of what it is made with are in SpaceminWeb.vst3\Contents\Resources\Licenses.

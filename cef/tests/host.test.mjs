@@ -282,8 +282,9 @@ async function test() {
   await second.reload();
   await start.waitFor();
   await start.click();
+  // Without a graphics card this has taken more than a minute.
   await second.getByTestId("bodymin").filter({ hasText: "Nobody in the picture" }).waitFor({
-    timeout: 60_000,
+    timeout: 180_000,
   });
   // A note, or the question for one.
   await second.getByTestId("hum").filter({ hasText: /^([A-G]♯?\d|Hum…)$/ }).waitFor();
@@ -304,7 +305,7 @@ let ended = false;
 try {
   await Promise.race([
     test(),
-    wait(420_000, undefined, { ref: false }).then(() => {
+    wait(600_000, undefined, { ref: false }).then(() => {
       throw new Error("The test takes too long");
     }),
   ]);

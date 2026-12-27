@@ -1,4 +1,4 @@
-Spacemin Web contains:
+Spacemin Web is under the GNU General Public License, version 3: see "Spacemin Web.txt". It contains:
 
 iPlug2 and WDL            https://github.com/iPlug2/iPlug2          (zlib-like)
 VST 3 SDK                 https://github.com/steinbergmedia/vst3sdk (MIT)

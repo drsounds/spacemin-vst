@@ -15,5 +15,8 @@ for the folder around it.
 Then scan for plugins in your DAW, put Spacemin on an instrument track, and let another track with
 a synthesizer take its MIDI from there. Each hand has a MIDI output of its own: the left hand is the
 first, the right hand the second. If your DAW only takes one, make two ports with loopMIDI and choose
-one for each hand under MIDI in the plugin. More about that, and the source code:
+one for each hand under MIDI in the plugin.
+
+Spacemin is free software under the GNU General Public License, version 3: see LICENSE.txt. The
+licenses folder has those of what it is built with. More about it, and the source code:
 https://github.com/drsounds/spacemin-vst/tree/main/native

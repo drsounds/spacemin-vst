@@ -1,14 +1,15 @@
-# The version of the plugin that shows the web app (cef/), for Windows: a zip file and an installer,
-# at the bottom of the run's page. A tag like cef-v1.0.0 also puts them on the Releases page.
+# The version of the plugin that shows the web app (cef/), for Windows: a zip file and an installer.
+# Each build of main puts them on the Releases page, as does a tag like cef-v1.0.0. Those of a pull
+# request are at the bottom of the run's page.
 name: Web app plugin for Windows
 
 on:
   push:
     branches: [main]
     tags: ["cef-v*"]
-    paths: ["cef/**", ".github/workflows/cef-windows.yml"]
+    paths: ["cef/**", "LICENSE", ".github/workflows/cef-windows.yml"]
   pull_request:
-    paths: ["cef/**", ".github/workflows/cef-windows.yml"]
+    paths: ["cef/**", "LICENSE", ".github/workflows/cef-windows.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -115,14 +116,15 @@ jobs:
           $setup = Get-Item cef/build/downloads/*-setup.exe
           $vst3 = "$env:CommonProgramFiles\VST3\SpaceminWeb.vst3"
           $clap = "$env:CommonProgramFiles\CLAP\SpaceminWeb.clap"
+          $license = "$env:ProgramFiles\Spacemin Web\LICENSE.txt"
           $p = Start-Process $setup /S -Wait -PassThru
           if ($p.ExitCode) { throw "The installer ended with $($p.ExitCode)" }
-          foreach ($file in "$vst3\Contents\x86_64-win\SpaceminWeb.vst3", "$vst3\Contents\Resources\WebView\SpaceminWebView.exe", "$vst3\Contents\Resources\WebView\web\index.html", $clap) {
+          foreach ($file in "$vst3\Contents\x86_64-win\SpaceminWeb.vst3", "$vst3\Contents\Resources\WebView\SpaceminWebView.exe", "$vst3\Contents\Resources\WebView\web\index.html", $clap, $license) {
             if (-not (Test-Path $file)) { throw "$file is missing" }
           }
           # _?= makes it wait until it has finished.
           Start-Process "$env:ProgramFiles\Spacemin Web\Uninstall.exe" '/S', "_?=$env:ProgramFiles\Spacemin Web" -Wait
-          foreach ($file in $vst3, $clap) {
+          foreach ($file in $vst3, $clap, $license) {
             if (Test-Path $file) { throw "$file is still there" }
           }
 
@@ -137,7 +139,7 @@ jobs:
           path: cef/build/package
           include-hidden-files: true
       - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/cef-v')
         with:
           name: release-files
           path: cef/build/downloads
@@ -146,7 +148,7 @@ jobs:
 
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/cef-v')
     needs: plugin
     runs-on: ubuntu-latest
     permissions:
@@ -158,5 +160,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Spacemin Web ${GITHUB_REF_NAME#cef-v}" --generate-notes ./*.zip ./*.exe
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag=$GITHUB_REF_NAME
+            title="Spacemin Web ${tag#cef-v}"
+          else
+            version=$(basename ./*-setup.exe | sed -nE 's/^SpaceminWeb-([0-9.]+)-.*/\1/p')
+            tag=cef-v$version-build.$GITHUB_RUN_NUMBER
+            title="Spacemin Web $version, build $GITHUB_RUN_NUMBER"
+          fi
+          gh release create "$tag" ./*.zip ./*.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$title" --generate-notes --notes "The web app as a plugin, for 64-bit Windows 10 and 11. \
+          The file that ends with \`-setup.exe\` installs it. The zip file has the plugins to copy yourself."

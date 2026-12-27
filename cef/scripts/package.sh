@@ -12,9 +12,11 @@ files=$build/package
 rm -rf "$files" "$build/downloads"
 mkdir -p "$files" "$build/downloads"
 cp -r "$build/out/SpaceminWeb.vst3" "$build/out/SpaceminWeb.clap" installer/INSTALL.txt "$files"
+cp ../LICENSE "$files/LICENSE.txt"
 
 licenses=$files/SpaceminWeb.vst3/Contents/Resources/Licenses
 mkdir -p "$licenses"
+cp ../LICENSE "$licenses/Spacemin Web.txt"
 cp installer/NOTICES.txt "$licenses"
 cp dependencies/iPlug2/LICENSE.txt "$licenses/iPlug2.txt"
 cp dependencies/vst3sdk/LICENSE.txt "$licenses/VST3 SDK.txt"

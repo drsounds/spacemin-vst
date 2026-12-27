@@ -16,12 +16,14 @@ native C++: no web view, no browser. It makes no sound of its own.
 
 ## Download
 
-Each build is under [Actions](../../../actions/workflows/native-windows.yml), at the bottom of its page:
+Each build of `main` is on the [Releases page](https://github.com/drsounds/spacemin-vst/releases), as
+*Spacemin (native)*:
 
-- `Spacemin-…-setup`: an installer for the VST 3 plugin, the CLAP plugin and the app.
-- `Spacemin-…`: the same files to copy yourself. `README.txt` in it says where they go.
+- `Spacemin-…-setup.exe`: an installer for the VST 3 plugin, the CLAP plugin and the app.
+- `Spacemin-….zip`: the same files to copy yourself. `README.txt` in it says where they go.
 
-A tag such as `native-v0.1.0` makes a release with both. They aren't signed, so Windows warns
+A tag such as `native-v0.1.0`, the version in `config.h`, makes a release without a build number. The
+files of a pull request are at the bottom of its run under Actions. They aren't signed, so Windows warns
 about an unknown publisher the first time. The interface needs a graphics driver with OpenGL 2,
 which every ordinary Windows PC has.
 

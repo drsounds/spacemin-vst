@@ -26,6 +26,11 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 drsounds"
 !define MUI_UNICON "..\resources\Spacemin.ico"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
+; The GPL is no agreement that has to be accepted before use, so the button only goes on.
+!define MUI_PAGE_HEADER_SUBTEXT "${NAME} is free software."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "You may use, share and change ${NAME} under this licence. You don't have to accept it to use the plugin."
+!define MUI_LICENSEPAGE_BUTTON "$(^NextBtn)"
+!insertmacro MUI_PAGE_LICENSE "${STAGE}\LICENSE.txt"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -55,6 +60,7 @@ SectionEnd
 Section "-Uninstaller"
   SetOutPath "$INSTDIR"
   File "${STAGE}\README.txt"
+  File "${STAGE}\LICENSE.txt"
   SetOutPath "$INSTDIR\licenses"
   File "${STAGE}\licenses\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -95,6 +101,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Spacemin.lnk"
   Delete "$INSTDIR\Spacemin.exe"
   Delete "$INSTDIR\README.txt"
+  Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\licenses\*.txt"
   RMDir "$INSTDIR\licenses"
   Delete "$INSTDIR\Uninstall.exe"
