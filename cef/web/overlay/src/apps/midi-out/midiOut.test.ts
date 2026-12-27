@@ -185,6 +185,21 @@ describe("HostClock", () => {
     expect(host.line).toBe(6);
   });
 
+  test("a slow frame keeps a chord on its beat, not on the half beat after it", () => {
+    host.transport = playing(13.8, 0);
+    const clock = new BeatClock();
+    clock.tick(0, 80);
+    clock.start();
+    clock.tick(0.35, 80);
+    expect(clock.opens(1)).toBe(true);
+    expect(host.line).toBe(14.5);
+    expect(host.lineOn(1)).toBe(14);
+    expect(host.lineOn(0.5)).toBe(14.5);
+    // No bar began, so what changes now came with the half beat.
+    expect(host.lineOn(4)).toBe(14.5);
+    expect(host.lineOn(0)).toBe(14.5);
+  });
+
   test("a loop goes on counting, and its lines are where the host is", () => {
     host.transport = playing(7.8, 0);
     const clock = new BeatClock();

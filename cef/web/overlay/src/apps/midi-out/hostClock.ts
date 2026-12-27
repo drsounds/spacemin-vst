@@ -33,6 +33,9 @@ export class HostClock {
   position: number | null = null;
   /** Whole bars added after loops and jumps back. */
   private added = 0;
+  /** The beats of the frame before and of this one, on the clock that never goes backwards. */
+  private from = 0;
+  private to = 0;
 
   /** The host's tempo; null when it isn't followed. */
   get bpm(): number | null {
@@ -55,13 +58,27 @@ export class HostClock {
 
   /** Notes where the host is at `beat`, and the line between two beats, if there is one. */
   cross(before: number, beat: number) {
-    const t = this.transport;
-    if (!t) return;
-    const bars = Math.round(t.barStart / t.barLength) * t.barLength;
-    const inHost = (b: number) => b - this.added - bars + t.barStart;
-    this.position = inHost(beat);
+    if (!this.transport) return;
+    this.from = before;
+    this.to = beat;
+    this.position = this.inHost(beat);
     const line = Math.floor(beat / LINE) * LINE;
-    if (line > before) this.line = inHost(line);
+    if (line > before) this.line = this.inHost(line);
+  }
+
+  /**
+   * The line for what changes on a grid of its own. A slow frame can cross a beat and the half beat
+   * after it, and what waited for the beat belongs there, not on the later line.
+   */
+  lineOn(grid: number): number | null {
+    if (this.line === null || grid <= 0) return this.line;
+    const line = Math.floor(this.to / grid) * grid;
+    return line > this.from ? this.inHost(line) : this.line;
+  }
+
+  private inHost(beat: number): number {
+    const { barStart, barLength } = this.transport!;
+    return beat - this.added - Math.round(barStart / barLength) * barLength + barStart;
   }
 }
 
