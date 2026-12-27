@@ -1,13 +1,16 @@
 import { BeatClock } from "@/apps/chords/BeatClock";
+import { HumRuntime } from "@/apps/hum/HumRuntime";
 import { defineApp, type AppManifest } from "@/core/apps/types";
 import { followHost } from "./hostClock";
-import { connectHost, hostClock } from "./hostLink";
+import { connectHost, hostClock, projectSong } from "./hostLink";
 import manifest from "./manifest.json";
 import { MidiOutPanel } from "./MidiOutPanel";
 import { MidiOutRuntime } from "./MidiOutRuntime";
+import { followSong } from "./projectSong";
 import { MIDI_OUT_DEFAULTS, MIDI_OUT_SETTING_KEYS } from "./settings";
 
 followHost(BeatClock, hostClock);
+followSong(HumRuntime, projectSong);
 if (typeof window !== "undefined") connectHost();
 
 export default defineApp({

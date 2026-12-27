@@ -51,7 +51,24 @@ export function handOut(
   return outOf(0, channel - 1);
 }
 
-/** Sends the theremin, the chords, the melodies and the keys to the host as MIDI. */
+/** The setting with the channel of what plays a note, and the hand whose output it goes to. */
+type Part = { role: HandRole; channel: keyof MidiOutSettings & `midi${string}Channel` };
+const KEYS: Part = { role: "pitch", channel: "midiKeysChannel" };
+/** The voice and the steps are nobody's hand: they join the chords and the theremin. */
+const PARTS: Partial<Record<KeySource, Part>> = {
+  melody: { role: "volume", channel: "midiMelodyChannel" },
+  chord: { role: "pitch", channel: "midiChordChannel" },
+  hum: { role: "pitch", channel: "midiHumChannel" },
+  song: { role: "pitch", channel: "midiHumChannel" },
+  step: { role: "pitch", channel: "midiStepChannel" },
+};
+export const partOf = (source: KeySource): Part => PARTS[source] ?? KEYS;
+
+/** Brightness (CC 74) as synths have it from the start, and with the player's back to the camera. */
+const BRIGHT = 64 / 127;
+const DARK = BRIGHT * 0.35;
+
+/** Sends the theremin, the chords, the melodies, the voice, the steps and the keys to the host. */
 export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
   private readonly midi = new MidiSink(queueMidi);
   private readonly lead = new LeadVoice(this.midi);
@@ -60,6 +77,8 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
   private readonly stops: (() => void)[];
   /** The scale note under the pitch hand, before chords move it. */
   private under: number | null = null;
+  /** Where a body that turned away has darkened the sound. */
+  private darkened: number | null = null;
 
   constructor(private readonly ctx: SceneAppContext) {
     // The mute button silences the MIDI, as there is no sound here to silence.
@@ -80,7 +99,7 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
       this.followHost();
     }
     const at = hostClock.line;
-    hostClock.line = null;
+    hostClock.line = hostClock.position = null;
     const pitchLeft = pitchIsLeft(this.ctx.currentSettings());
     const { volumeReach, depthInfluence } = pickSlice(
       THEREMIN_DEFAULTS,
@@ -89,6 +108,7 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     const out = handOut("pitch", s.midiLeadChannel, s.midiHands, pitchLeft);
     const otherOut = handOut("volume", s.midiMelodyChannel, s.midiHands, pitchLeft);
     this.sendGestures(perf, out, otherOut, at);
+    this.sendTurn(perf, out, at);
     const other = perf.hand("volume");
     if (other) {
       // The theremin needs the volume too, and gets it below. Here it is the hand's own, for
@@ -166,6 +186,20 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     if (volume) send(volumeOut, s.pinchVolumeHand, volume.pinch);
   }
 
+  /** A body that turns away sounds darker. */
+  private sendTurn(perf: FrameContext["performance"], out: number, at: number | null) {
+    const muffled = perf.hand("pitch") ? 0 : (perf.body?.muffled ?? 0);
+    if (this.darkened !== null && (this.darkened !== out || !perf.body)) {
+      this.midi.control(this.darkened, GESTURE_CONTROLLERS.filter, BRIGHT, at);
+      this.darkened = null;
+    }
+    // Synths that are bright from the start stay so until the body turns.
+    if (this.darkened === null && muffled < 0.05) return;
+    this.darkened = out;
+    const brightness = BRIGHT + (DARK - BRIGHT) * muffled;
+    this.midi.control(out, GESTURE_CONTROLLERS.filter, brightness, at);
+  }
+
   /**
    * Hears every key. Not by subscribing: a note that two sources hold is one event there, but
    * here the left hand's melody and the right hand's chord may be two instruments.
@@ -191,15 +225,8 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     if (this.keys.has(key)) return;
     const s = pickSlice(MIDI_OUT_DEFAULTS, this.ctx.currentSettings());
     const pitchLeft = pitchIsLeft(this.ctx.currentSettings());
-    const out =
-      source === "melody"
-        ? handOut("volume", s.midiMelodyChannel, s.midiHands, pitchLeft)
-        : handOut(
-            "pitch",
-            source === "chord" ? s.midiChordChannel : s.midiKeysChannel,
-            s.midiHands,
-            pitchLeft,
-          );
+    const { role, channel } = partOf(source);
+    const out = handOut(role, s[channel], s.midiHands, pitchLeft);
     this.keys.set(key, out);
     this.midi.noteOn(out, note, velocity, this.timeOf(source));
   }
@@ -211,9 +238,13 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     if (out !== undefined) this.midi.noteOff(out, note, this.timeOf(source));
   }
 
-  /** Chords and melodies belong to the line of the grid that brought them. */
+  /**
+   * Chords and melodies belong to the line of the grid that brought them. The notes of a song also
+   * end between the lines.
+   */
   private timeOf(source: KeySource): number | null {
-    return source === "chord" || source === "melody" ? hostClock.line : null;
+    if (source === "song") return hostClock.line ?? hostClock.position;
+    return source === "chord" || source === "melody" || source === "hum" ? hostClock.line : null;
   }
 
   /** Shows the host's tempo and meter on the chord dials, whose grid is made from them. */

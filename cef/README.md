@@ -1,8 +1,8 @@
 # Spacemin Web
 
 The [Thereminen](https://github.com/drsounds/thereminen) web app as a MIDI controller plugin for
-your DAW: the camera sees your hands, and the plugin sends what they play as MIDI. It makes no sound
-of its own. The app runs in Chromium (CEF) inside the plugin's window, and nothing leaves the
+your DAW: the camera sees your hands or your whole body, the microphone hears you hum, and the plugin
+sends what they play as MIDI. It makes no sound of its own. The app runs in Chromium (CEF) inside the plugin's window, and nothing leaves the
 computer.
 
 VST3 and CLAP, for 64-bit Windows 10 and 11, made with [iPlug2](https://github.com/iPlug2/iPlug2).
@@ -34,6 +34,18 @@ Each hand has a MIDI output of its own, and can play its own instrument:
 | 2, Right hand | 2 | The theremin | Notes of the scale, or one note with pitch bend. The volume is CC 11. |
 | 2, Right hand | 3 | Chords and strums | Notes |
 | 2, Right hand | 2 | The computer keyboard | Notes |
+| 2, Right hand | 4 | Humming, its second voice and hummed songs | Notes |
+| 2, Right hand | 5 | The steps of a walking body | Notes |
+
+Fingers, voice and body, all under *Settings*:
+
+- *Chords*: bending a finger of the hand by the rod changes its own note of the chord. Each finger of
+  the other hand plays its own type of riff, and the step gap sets how far notes leap.
+- *Humming* needs *Play chords*. Your voice picks chords and plays a melody, on the beat and in the
+  key. The red dot takes down a whole phrase, which becomes a looping song with chords, kept in the
+  DAW's project. Wear headphones: the microphone also hears what the DAW plays through speakers.
+- *Bodymin* plays the theremin with your whole body. Turning your back sends a lower brightness
+  (CC 74).
 
 The left hand's volume goes to both outputs, because the theremin has no other volume. The outputs
 follow your real hands: with the theremin set up for left-handed playing, they trade places.
@@ -61,6 +73,7 @@ The parameter *Play with window closed* decides if the camera stays on without t
 
 ### Limits
 
+- A hummed song that starts while the DAW plays waits for its next bar.
 - What only changes sound in the web app is gone or does nothing: grains, samples, reverb, the
   volume dial, and the keys' level, attack and release.
 - Beats in meters like 7/8 follow the DAW's quarter notes, not its groups of eighths.

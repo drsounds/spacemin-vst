@@ -48,7 +48,10 @@
     "midiChordChannel": "ACKORDENS KANAL",
     "midiMelodyChannel": "MELODINS OCH VOLYMHANDENS KANAL",
     "midiKeysChannel": "TANGENTERNAS KANAL",
-    "midiHands": "HÄNDERNAS MIDI-UTGÅNGAR"
+    "midiHands": "HÄNDERNAS MIDI-UTGÅNGAR",
+    "midiHumChannel": "NYNNANDETS KANAL",
+    "midiStepChannel": "STEGENS KANAL",
+    "bodyminTurn": "BORTVÄND GER MÖRKARE KLANG"
   },
   "apps": {
     "midi-out": {
@@ -86,6 +89,15 @@
       "together": "Allt går till den första utgången. Kanalerna nedan skiljer händerna åt.",
       "left": "Bara vänster hand skickar. Ladda pluginet på ett spår till för höger hand.",
       "right": "Bara höger hand skickar. Ladda pluginet på ett spår till för vänster hand."
+    }
+  },
+  "bodymin": {
+    "how": "Lyft en hand för högre toner och sträck dig nedåt för lägre. Ju mer du rör dig, desto starkare låter det, så städa, dansa eller gå omkring. Sitter eller ligger du spelar det en oktav lägre, och med ryggen mot kameran skickas en lägre ljusstyrka (CC 74)."
+  },
+  "hum": {
+    "headphonesHint": "Använd hörlurar: mikrofonen hör också det din DAW spelar i högtalarna. Reglaget stänger av mikrofonens ekofilter, och då följs rösten bäst.",
+    "mic": {
+      "denied": "Mikrofonen är inte tillåten. Tillåt den för skrivbordsappar i Windows sekretessinställningar och slå sedan av och på nynnandet igen."
     }
   }
 }

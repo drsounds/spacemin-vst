@@ -5,10 +5,11 @@
 //
 // Needs Playwright and its Chromium.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize } from "node:path";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [folder, pictures] = process.argv.slice(2);
@@ -36,8 +37,49 @@ const server = createServer((request, response) => {
 }).listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 
+/** A voice that hums these notes, one after the other with a breath between them, as a WAV file. */
+function hum(tune, seconds) {
+  const rate = 48000;
+  const each = seconds * rate;
+  const sound = Buffer.alloc(44 + tune.length * each * 2);
+  sound.write("RIFF", 0);
+  sound.writeUInt32LE(sound.length - 8, 4);
+  sound.write("WAVEfmt ", 8);
+  sound.writeUInt32LE(16, 16);
+  sound.writeUInt16LE(1, 20);
+  sound.writeUInt16LE(1, 22);
+  sound.writeUInt32LE(rate, 24);
+  sound.writeUInt32LE(rate * 2, 28);
+  sound.writeUInt16LE(2, 32);
+  sound.writeUInt16LE(16, 34);
+  sound.write("data", 36);
+  sound.writeUInt32LE(sound.length - 44, 40);
+  for (let i = 0; i < tune.length * each; i++) {
+    const at = (i % each) / each;
+    const loud = Math.min(1, at * 20, Math.max(0, (0.85 - at) * 20));
+    const phase = (2 * Math.PI * 440 * 2 ** ((tune[Math.floor(i / each)] - 69) / 12) * i) / rate;
+    const wave = Math.sin(phase) + 0.4 * Math.sin(2 * phase) + 0.2 * Math.sin(3 * phase);
+    sound.writeInt16LE(Math.round(9000 * loud * wave), 44 + i * 2);
+  }
+  return sound;
+}
+const media = mkdtempSync(join(tmpdir(), "spacemin-"));
+writeFileSync(join(media, "voice.wav"), hum([60, 64, 67, 64], 0.5));
+const body = readFileSync(new URL("testdata/body.jpg", import.meta.url));
+writeFileSync(join(media, "body.mjpeg"), Buffer.concat(Array(10).fill(body)));
+
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  args: [
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
+    `--use-file-for-fake-audio-capture=${join(media, "voice.wav")}`,
+    `--use-file-for-fake-video-capture=${join(media, "body.mjpeg")}`,
+    // As in the plugin.
+    "--disable-audio-output",
+    "--autoplay-policy=no-user-gesture-required",
+  ],
 });
 const context = await browser.newContext({
   viewport: { width: 960, height: 640 },
@@ -167,9 +209,92 @@ await page.getByText("Channels, pitch bend", { exact: false }).click();
 await page.getByText("Host tempo: 120 BPM").waitFor();
 await shot("settings");
 assert.equal(await page.getByText("GRAINS").count(), 0, "nothing that makes sound is left");
+await page.getByRole("button", { name: "Close settings" }).first().click();
+
+/** As when a project is loaded. */
+const load = (settings, more = {}) =>
+  page.evaluate(
+    (state) => window.host(`state ${JSON.stringify(state)}`),
+    { "thereminen:settings:v1": JSON.stringify(settings), ...more },
+  );
+/** Asks again until there is an answer. */
+async function until(what, ask, seconds = 60) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; ) {
+    const answer = await ask();
+    if (answer) return answer;
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`No ${what} within ${seconds} seconds`);
+}
+const state = () => page.evaluate(() => window.spaceminState);
+
+// Humming: the voice plays chords and a melody on the host's beat, on a channel of its own.
+const humming = { chordsOn: true, humOn: true, humHeadphones: true };
+await take();
+await load(humming);
+await page.getByTestId("hum").filter({ hasText: /^[CEG]/ }).waitFor();
+await page.waitForTimeout(3000);
+await shot("humming");
+midi = await take();
+const sung = midi.filter(([s]) => s === 0x93);
+assert(sung.length >= 3, `the voice plays on channel 4: ${JSON.stringify(midi)}`);
+for (const [, note, , at, port] of sung) {
+  assert.equal(port, 1, "on the second output");
+  assert([0, 4, 7].includes(note % 12), `one of the notes that were hummed, not ${note}`);
+  assert(at !== null && at % 0.5 === 0, `on a half beat, not at ${at}`);
+}
+assert(midi.some(([s]) => s === 0x92), "and brings chords");
+
+// A hummed phrase becomes a song, which is saved in the project.
+await page.getByRole("button", { name: "Hum a phrase" }).click();
+await page.waitForTimeout(4500);
+await page.getByRole("button", { name: "Finish the phrase" }).click();
+await page.getByRole("button", { name: "Stop the song" }).waitFor({ timeout: 90_000 });
+const song = (await state())["thereminen:hum-song:v1"];
+assert(JSON.parse(song).notes.length >= 4, `a song of the phrase: ${song}`);
+await load({ ...humming, humRole: "chords" }, { "thereminen:hum-song:v1": song });
+await page.waitForTimeout(300);
+await take();
+await page.waitForTimeout(4000);
+await shot("song");
+midi = await take();
+assert(midi.filter(([s]) => s === 0x93).length >= 4, "the song plays on channel 4");
+for (const [, , , at] of midi.filter(([s]) => s === 0x93))
+  assert(at !== null && at % 0.5 === 0, `on a half beat, not at ${at}`);
+
+// Another project has another song, or none.
+await load(humming);
+await page.getByRole("button", { name: "Stop the song" }).waitFor({ state: "detached" });
+await page.getByRole("button", { name: "Play the song" }).waitFor({ state: "detached" });
+await load(humming, { "thereminen:hum-song:v1": song });
+await page.getByRole("button", { name: "Play the song" }).waitFor();
+await load({});
+await page.waitForTimeout(500);
 await page.evaluate(() => clearInterval(window.transport));
+
+// Bodymin: the fake camera shows a whole person.
+await page.reload();
+await page.getByRole("button", { name: "Play with camera" }).click();
+await page.getByRole("button", { name: "Turn camera off" }).waitFor();
+await take();
+await load({ bodyminOn: true, bodyminStill: 60, tuningCorrection: 100 });
+await page
+  .getByTestId("bodymin")
+  .filter({ hasText: /Still|Moving|Bending|Sitting|Playing|Turned/ })
+  .waitFor({ timeout: 60_000 });
+midi = await until("note from the body", async () => {
+  const heard = await take();
+  return notes(heard, 0x90).length > 0 && heard;
+});
+await shot("bodymin");
+assert(notes(midi, 0x90).every(([s, , , , port]) => s === 0x91 && port === 1), "as the theremin");
+await load({});
+await page.waitForTimeout(1500);
+midi = [...midi, ...(await take())];
+assert.equal(notes(midi, 0x90).length, notes(midi, 0x80).length, "and every note ends");
 
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
+rmSync(media, { recursive: true });
 console.log("The web app sends the right MIDI");

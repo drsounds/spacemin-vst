@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { BeatClock } from "@/apps/chords/BeatClock";
 import { AHEAD, followHost, HostClock, type Transport } from "./hostClock";
 import { LeadVoice, settle, type LeadOptions } from "./LeadVoice";
-import { handOut, pitchIsLeft } from "./MidiOutRuntime";
+import { handOut, partOf, pitchIsLeft } from "./MidiOutRuntime";
 import { MidiSink, NOWHERE, outOf } from "./MidiSink";
 
 const MAJOR = { root: 0, steps: [0, 2, 4, 5, 7, 9, 11] };
@@ -65,6 +65,14 @@ describe("the hands' outputs", () => {
     expect(pitchIsLeft({ leftHanded: true })).toBe(true);
     expect(pitchIsLeft({ cameraFacing: "environment" })).toBe(true);
     expect(pitchIsLeft({ cameraFacing: "environment", leftHanded: true })).toBe(false);
+  });
+
+  test("the voice, its songs and the steps go with the chords, on channels of their own", () => {
+    expect(partOf("melody")).toEqual({ role: "volume", channel: "midiMelodyChannel" });
+    for (const source of ["hum", "song"] as const)
+      expect(partOf(source)).toEqual({ role: "pitch", channel: "midiHumChannel" });
+    expect(partOf("step")).toEqual({ role: "pitch", channel: "midiStepChannel" });
+    expect(partOf("computer").channel).toBe("midiKeysChannel");
   });
 
   test("one output for both, or for one of them", () => {
@@ -170,6 +178,7 @@ describe("HostClock", () => {
     expect(clock.opens(0.5)).toBe(true);
     expect(clock.opens(1)).toBe(false);
     expect(host.line).toBe(5.5);
+    expect(host.position).toBeCloseTo(5.8 + AHEAD_BEATS);
     clock.tick(10.5, 80);
     expect(clock.opens(1)).toBe(true);
     expect(clock.opens(4)).toBe(false);
@@ -186,6 +195,7 @@ describe("HostClock", () => {
     expect(clock.beat).toBeCloseTo(8 + AHEAD_BEATS);
     expect(clock.opens(4)).toBe(true);
     expect(host.line).toBe(0);
+    expect(host.position).toBeCloseTo(AHEAD_BEATS);
   });
 
   test("an inexact clock doesn't go backwards", () => {

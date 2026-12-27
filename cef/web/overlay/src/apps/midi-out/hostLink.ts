@@ -1,6 +1,7 @@
 import { APP_FLAGS_STORAGE_KEY } from "@/core/apps/appFlags";
 import { replaceSettings } from "@/core/apps/settings";
 import { HostClock } from "./hostClock";
+import { ProjectSong, SONG_STORAGE_KEY } from "./projectSong";
 
 // The wire to the plugin, through the native window this page runs in (cef/README.md lists the
 // messages). In an ordinary browser there is no wire, and nothing happens.
@@ -18,6 +19,7 @@ declare global {
 }
 
 export const hostClock = new HostClock();
+export const projectSong = new ProjectSong();
 
 const listeners = new Set<() => void>();
 /** Calls back when the host's tempo, meter or play state changes. */
@@ -96,6 +98,7 @@ async function applyState(json: string) {
     replaceSettings(JSON.parse(state["thereminen:settings:v1"] ?? "{}"));
     const off: string[] = JSON.parse(state[APP_FLAGS_STORAGE_KEY] ?? "[]");
     for (const id of appFlags.availableIds()) appFlags.setEnabled(id, !off.includes(id));
+    projectSong.load(state[SONG_STORAGE_KEY] ?? null);
   } catch (e) {
     console.error("[midi-out] unreadable state", e);
   }
