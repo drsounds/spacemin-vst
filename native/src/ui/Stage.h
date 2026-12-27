@@ -36,6 +36,10 @@ private:
   void drawGuide(IGraphics& g);
   void drawBeams(IGraphics& g);
   void drawHand(IGraphics& g, const Hand& hand, const IColor& color);
+  /** The body as glowing joints and bones, right over the one in the picture. */
+  void drawFigure(IGraphics& g);
+  /** A text in the dark, `top` below the stage's upper edge. */
+  void drawPill(IGraphics& g, const char* text, float top);
   void drawMessage(IGraphics& g);
   void line(IGraphics& g, Point a, Point b, const IColor& color, float thickness);
   /** A chrome tube that glows. */
@@ -60,6 +64,17 @@ private:
 class NoteControl final : public IControl {
 public:
   NoteControl(const IRECT& bounds, Spacemin& plugin) : IControl(bounds), mPlugin(plugin) { mIgnoreMouse = true; }
+  void Draw(IGraphics& g) override;
+  bool IsDirty() override { return true; }
+
+private:
+  Spacemin& mPlugin;
+};
+
+/** What the voice does: the hummed note, or what keeps it from being heard. */
+class HumControl final : public IControl {
+public:
+  HumControl(const IRECT& bounds, Spacemin& plugin) : IControl(bounds), mPlugin(plugin) { mIgnoreMouse = true; }
   void Draw(IGraphics& g) override;
   bool IsDirty() override { return true; }
 

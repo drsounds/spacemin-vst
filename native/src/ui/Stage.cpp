@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../engine/Riffs.h"
 #include "../plugin/Spacemin.h"
+#include "Controls.h"
 #include "nanovg.h"
 
 namespace spacemin::ui {
@@ -15,6 +17,37 @@ constexpr float kCorner = 10;
 constexpr int kBones[][2] = {{0, 1},   {1, 2},   {2, 3},   {3, 4},   {0, 5},   {5, 6},   {6, 7},
                              {7, 8},   {5, 9},   {9, 10},  {10, 11}, {11, 12}, {9, 13},  {13, 14},
                              {14, 15}, {15, 16}, {13, 17}, {17, 18}, {18, 19}, {19, 20}, {0, 17}};
+
+constexpr int kLimbs[][2] = {{11, 12}, {11, 23}, {12, 24}, {23, 24}, {11, 13}, {13, 15}, {12, 14},
+                             {14, 16}, {23, 25}, {25, 27}, {24, 26}, {26, 28}, {27, 31}, {28, 32}};
+constexpr int kJoints[] = {0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28};
+
+const char* wordFor(BodyActivity activity) {
+  switch (activity) {
+    case BodyActivity::Moving: return "Moving";
+    case BodyActivity::Walking: return "Walking";
+    case BodyActivity::Turned: return "Turned away";
+    case BodyActivity::Bending: return "Bending down";
+    case BodyActivity::Sitting: return "Sitting";
+    case BodyActivity::Lying: return "Lying down";
+    default: return "Still";
+  }
+}
+
+const char* wordFor(Riff riff) {
+  switch (riff) {
+    case Riff::Arpeggio: return "arpeggio";
+    case Riff::Leaps: return "leaps";
+    case Riff::Octaves: return "octaves";
+    default: return "cascade";
+  }
+}
+
+/** The name of a note in any octave. */
+const char* pitchName(int pitch) {
+  constexpr const char* kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+  return kNames[mod(pitch, 12)];
+}
 
 void drawCard(IGraphics& g, const IRECT& bounds, const char* title) {
   g.FillRoundRect(kPanel, bounds, kCorner);
@@ -51,7 +84,9 @@ void StageControl::Draw(IGraphics& g) {
 
   drawPicture(g);
   g.PathClipRegion(mRECT);
-  if (on(kInstrumentVisible)) {
+  const bool bodyPlays = mScene.body.on && !mScene.hands.pitch.present;
+  if (bodyPlays && mScene.body.seen && on(kBodyVisible)) drawFigure(g);
+  if (on(kInstrumentVisible) && !bodyPlays) {
     drawInstrument(g);
     if (on(kNoteGuide)) drawGuide(g);
     drawBeams(g);
@@ -234,9 +269,45 @@ void StageControl::drawHand(IGraphics& g, const Hand& hand, const IColor& color)
   }
 }
 
+void StageControl::drawFigure(IGraphics& g) {
+  // The picture covers the stage, whatever its shape.
+  const double w = std::max<double>(mRECT.W(), mRECT.H() * mScene.aspect), h = w / mScene.aspect;
+  const double side = on(kMirror) ? -1 : 1;
+  const auto place = [&](int i) {
+    const Vec3& at = mScene.figure[i].at;
+    return Point{static_cast<float>(mRECT.MW() + (at.x - 0.5) * w * side), static_cast<float>(mRECT.MH() + (at.y - 0.5) * h)};
+  };
+  const auto seen = [&](int i) { return mScene.figure[i].seen >= 0.4; };
+  const Point shoulder = place(11), hip = place(23);
+  const float radius = std::max(2.f, std::hypot(shoulder.x - hip.x, shoulder.y - hip.y) * 0.025f);
+  const double light = 0.35 + mGain * 0.6;
+  for (const auto& [from, to] : kLimbs) {
+    if (!seen(from) || !seen(to)) continue;
+    line(g, place(from), place(to), faded(kVolumeColor, light * 0.35), radius * 2.6f);
+    line(g, place(from), place(to), faded(kVolumeColor, light), radius);
+  }
+  for (int i : kJoints) {
+    if (!seen(i)) continue;
+    const Point at = place(i);
+    const float r = radius * (i == 15 || i == 16 ? 2.2f : 1.3f);
+    g.FillCircle(faded(kPitchColor, light * 0.35), at.x, at.y, r * 1.7f);
+    g.FillCircle(faded(kPitchColor, light), at.x, at.y, r);
+  }
+}
+
+void StageControl::drawPill(IGraphics& g, const char* text, float top) {
+  const IText style = letters(17, kCream, EAlign::Center);
+  IRECT size;
+  g.MeasureText(style, text, size);
+  const IRECT box = IRECT(mRECT.L, mRECT.T + top, mRECT.R, mRECT.T + top + 32).GetMidHPadded(size.W() / 2 + 16);
+  g.FillRoundRect(IColor(170, 14, 8, 28), box, box.H() / 2);
+  g.DrawText(style, text, box);
+}
+
 void StageControl::drawMessage(IGraphics& g) {
   const CameraTracker& tracker = mPlugin.tracker();
   const Hands& hands = mScene.hands;
+  const Body& body = mScene.body;
   const char* text = "";
   switch (tracker.state()) {
     case CameraTracker::State::Starting: text = "Starting the camera\u2026"; break;
@@ -249,21 +320,23 @@ void StageControl::drawMessage(IGraphics& g) {
       }
       break;
     case CameraTracker::State::On:
-      if (tracker.blind()) text = "Hand tracking couldn't load. You can still play with the mouse.";
-      else if (!hands.pitch.present && !hands.volume.present)
+      if (hands.pitch.present || hands.volume.present) break;
+      if (body.on) {
+        if (!body.seen) text = "Nobody in the picture. Step in front of the camera.";
+        else if (!body.legs) text = "Playing. Step back to get your legs in the picture too.";
+      } else if (on(kBodyOn) && !tracker.bodyFailed()) text = "Loading body tracking\u2026";
+      else if (on(kBodyOn) && !tracker.blind()) text = "Body tracking couldn't load. Your hands play instead.";
+      else if (tracker.blind()) text = "Hand tracking couldn't load. You can still play with the mouse.";
+      else
         text = "Hold both hands up to the camera. Closer to the rod is higher, closer to the loop is softer.";
       break;
     case CameraTracker::State::Off:
-      if (!hands.pitch.present && !hands.volume.present) text = "Turn the camera on, or press and drag near the rod to play.";
+      if (hands.pitch.present || hands.volume.present) break;
+      text = on(kBodyOn) ? "Turn on the camera to play with your whole body." : "Turn the camera on, or press and drag near the rod to play.";
       break;
   }
-  if (!*text) return;
-  const IText style = letters(17, kCream, EAlign::Center);
-  IRECT size;
-  g.MeasureText(style, text, size);
-  const IRECT box = mRECT.GetFromTop(58).GetMidHPadded(size.W() / 2 + 16).GetVPadded(-13);
-  g.FillRoundRect(IColor(170, 14, 8, 28), box, box.H() / 2);
-  g.DrawText(style, text, box);
+  if (*text) drawPill(g, text, 13);
+  if (body.on && body.seen && !hands.pitch.present) drawPill(g, wordFor(activityOf(body.reading)), mRECT.H() - 45);
 }
 
 void StageControl::playAt(float x, float y) {
@@ -299,6 +372,49 @@ void NoteControl::Draw(IGraphics& g) {
   if (gain > 0.02f) g.FillRoundRect(kPitchColor, bar.GetFromLeft(bar.W() * std::min(1.f, gain)), 3);
 }
 
+// --- HumControl ---
+
+void HumControl::Draw(IGraphics& g) {
+  const Humming& humming = mPlugin.humming();
+  std::string text;
+  bool sings = false;
+  switch (humming.state()) {
+    case Humming::State::Off: text = "Hum chords, melodies and whole songs"; break;
+    case Humming::State::Starting: text = "Starting the microphone\u2026"; break;
+    case Humming::State::Failed:
+      switch (humming.problem()) {
+        case MicrophoneProblem::Denied: text = "The microphone isn't allowed. Allow it in Windows' settings."; break;
+        case MicrophoneProblem::Missing: text = "No microphone found"; break;
+        case MicrophoneProblem::Busy: text = "Another app is using the microphone. Close it and try again."; break;
+        default: text = "The microphone couldn't start"; break;
+      }
+      break;
+    case Humming::State::On:
+      switch (humming.phrase()) {
+        case Humming::Phrase::Recording: text = "Recording, " + std::to_string(humming.progress()) + " s"; break;
+        case Humming::Phrase::Thinking: text = "Writing it down, " + std::to_string(humming.progress()) + " %"; break;
+        case Humming::Phrase::Empty: text = "No notes heard. Try again, a little louder."; break;
+        case Humming::Phrase::Failed: text = "That didn't work. Try again."; break;
+        case Humming::Phrase::Idle: break;
+      }
+      sings = text.empty() && humming.singing();
+      if (sings) text = noteName(humming.note());
+      else if (text.empty()) text = "Hum\u2026";
+      break;
+  }
+  if (sings) {
+    g.DrawText(letters(26, kPitchColor, EAlign::Near, kSemiBold), text.c_str(), mRECT);
+    return;
+  }
+  const IText style = letters(16, faded(kCream, 0.72));
+  const std::vector<std::string> lines = wrap(g, text, style, mRECT.W());
+  float y = mRECT.MH() - 8.5f * static_cast<float>(lines.size());
+  for (const std::string& line : lines) {
+    g.DrawText(style, line.c_str(), IRECT(mRECT.L, y, mRECT.R, y + 17));
+    y += 17;
+  }
+}
+
 // --- ChordControl ---
 
 void ChordControl::Draw(IGraphics& g) {
@@ -324,6 +440,13 @@ void ChordControl::Draw(IGraphics& g) {
   g.FillTriangle(ahead, x + 15, y - 5, x + 15, y + 5, x + 22, y);
   g.DrawText(letters(26, ahead, EAlign::Near, kSemiBold), next.c_str(), IRECT(x + 30, row.T, row.R, row.B));
 
+  // Which notes the fingers have moved, and the riff that plays.
+  std::string moved;
+  for (uint32_t moves = now.moves; moves; moves >>= 8)
+    moved = std::string(pitchName(moves >> 4 & 15)) + " to " + pitchName(moves & 15) + (moved.empty() ? "" : ", ") + moved;
+  g.DrawText(letters(18, kGold, EAlign::Far), moved.c_str(), row);
+  if (now.riff >= 0) g.DrawText(letters(16, faded(kCream, 0.6), EAlign::Far), wordFor(static_cast<Riff>(now.riff.load())), inside.GetFromBottom(18));
+
   const int meter = std::clamp(now.meter.load(), 1, 16), beat = now.beat;
   for (int i = 0; i < meter; i++) {
     const bool lit = i == beat;
@@ -336,10 +459,7 @@ void ChordControl::OnMouseDown(float, float, const IMouseMod&) {
     mPlugin.engine().nextChord();
     return;
   }
-  mPlugin.BeginInformHostOfParamChangeFromUI(kChordsOn);
-  mPlugin.SendParameterValueFromUI(kChordsOn, 1);
-  mPlugin.EndInformHostOfParamChangeFromUI(kChordsOn);
-  mPlugin.SendCurrentParamValuesFromDelegate();
+  setParam(mPlugin, kChordsOn, 1);
 }
 
 }  // namespace spacemin::ui

@@ -144,6 +144,7 @@ if(SPACEMIN_PLUGIN)
   install(FILES resources/licenses/THIRD-PARTY.txt DESTINATION licenses)
   install(FILES resources/fonts/OFL.txt DESTINATION licenses RENAME BarlowCondensed.txt)
   install(FILES resources/licenses/Apache-2.0.txt DESTINATION licenses RENAME MediaPipe.txt)
+  install(FILES resources/licenses/Apache-2.0.txt DESTINATION licenses RENAME BasicPitch.txt)
   foreach(pair
       "iPlug2|${IPLUG2_DIR}/LICENSE.txt"
       "NanoVG|${IPLUG2_DIR}/Dependencies/IGraphics/NanoVG/LICENSE.txt"

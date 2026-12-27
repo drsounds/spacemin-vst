@@ -6,8 +6,12 @@ Spacemin contains work by others. Their licences are in this folder.
   RtAudio, RtMidi sound of the app, and MIDI ports (MIT-style licence, the same for both)
   VST 3 SDK       (MIT licence) VST is a registered trademark of Steinberg Media Technologies GmbH.
   CLAP            and its helpers (MIT licence)
-  ncnn            runs the hand model (BSD 3-Clause licence)
-  MediaPipe       the hand model: the two networks of Google's hand landmarker, version
-                  "hand_landmarker.task" (float16), converted to ncnn's format by
+  ncnn            runs the models (BSD 3-Clause licence)
+  MediaPipe       the hand and body models: the networks of Google's "hand_landmarker.task" (float16)
+                  and "pose_landmarker_lite.task", converted to ncnn's format by
                   tools/convert_models.py (Apache License 2.0)
+  Basic Pitch     writes down hummed phrases: Spotify's network, Copyright 2022 Spotify AB, converted
+                  to ncnn's format by tools/convert_basic_pitch.py, and the way its notes are read,
+                  rewritten in C++ (Apache License 2.0). This product includes software developed
+                  at Spotify AB (http://www.spotify.com/)
   Barlow Condensed the letters (SIL Open Font License 1.1)

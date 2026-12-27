@@ -19,14 +19,17 @@ struct SongChord {
   int degree = 0;
 };
 
+/** Room for a minute at the highest tempo. */
+constexpr int kSongNotes = 512, kSongChords = 256;
+
 /** A melody and its chords. It goes round and round. */
 struct Song {
   /** Its length; 0 is no song. */
   double beats = 0;
-  /** Room for a minute at the highest tempo. Fixed, so the audio thread can copy it. */
-  Few<SongNote, 512> notes;
+  /** Of a fixed size, so the audio thread can copy it. */
+  Few<SongNote, kSongNotes> notes;
   /** The first one starts at 0. */
-  Few<SongChord, 256> chords;
+  Few<SongChord, kSongChords> chords;
 };
 
 /** Puts `note` into steps of the key's scale. */

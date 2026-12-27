@@ -218,7 +218,6 @@ void Humming::setSong(const Song& song) {
   const std::lock_guard<std::mutex> played(mPlayedMutex);
   mSong = song;
   mHasSong = song.beats > 0;
-  mChanges++;
 }
 
 void Humming::tryRead(Performance& out) const {

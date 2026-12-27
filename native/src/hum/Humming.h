@@ -59,7 +59,7 @@ public:
   Song song() const;
   /** Without beats for none. It doesn't play yet. */
   void setSong(const Song& song);
-  /** Goes up when a phrase becomes a song or one is deleted, for whoever saves it. */
+  /** Goes up when a phrase becomes a song, for whoever saves it. */
   unsigned changes() const { return mChanges; }
 
   /** For the audio thread: never waits. Leaves the humming and the song in `out` as they were if they are being changed. */

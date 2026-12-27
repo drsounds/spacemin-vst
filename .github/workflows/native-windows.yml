@@ -33,7 +33,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test the music, the hand tracking and the camera code
+      - name: Test the music, the humming, the tracking and the camera code
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Collect the files

@@ -10,7 +10,8 @@ native C++: no web view, no browser. It makes no sound of its own.
 | Plugin | [iPlug2](https://github.com/iPlug2/iPlug2): VST 3, CLAP, and an app |
 | Interface | iPlug2's own IGraphics with NanoVG (both zlib licence, as free as MIT and BSD) |
 | Camera | Windows' own: Media Foundation for the picture, Windows' list of cameras and Windows' camera settings page |
-| Hand tracking | The web app's model (MediaPipe's hand landmarker) run by [ncnn](https://github.com/Tencent/ncnn) on the processor. It is inside the plugin, and no picture leaves the computer |
+| Hand and body tracking | The web app's models (MediaPipe's hand and pose landmarkers) run by [ncnn](https://github.com/Tencent/ncnn) on the processor. They are inside the plugin, and no picture leaves the computer |
+| Humming | Windows' own microphones (WASAPI). A hummed phrase is written down by the web app's model, Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch), also inside the plugin. No sound leaves the computer |
 | Music | Chords, patterns and beat quantization from [Thereminen](https://github.com/drsounds/thereminen), rewritten in C++ |
 
 ## Download
@@ -47,6 +48,8 @@ your real hands: they change places with **Left-handed**, and when the picture i
 | Left hand | 1, Left hand | 1 | Its height is a controller (expression, CC 11) and its pinch another (mod wheel, CC 1). With **Play chords** on, its fingers play melodies instead of volume |
 | Theremin | 2, Right hand | 2 | The hand by the rod. Glides with pitch bend, or plays separate notes when the pitch is pulled to a scale or chord. The left hand's height is its volume too |
 | Chords | 2, Right hand | 3 | With **Play chords** on: the hand by the rod plays them, and its gesture goes on to the next |
+| Humming | 2, Right hand | 4 | The voice's melody, and that of a hummed song |
+| Steps | 2, Right hand | 5 | The notes the feet play, with **Whole body plays** on |
 
 The channels can be changed under **MIDI**. Set the synthesizer's pitch bend range to the one there.
 
@@ -60,6 +63,33 @@ Many DAWs only take one MIDI output from a plugin, and some put all its channels
   track listen to its own channel. For DAWs that keep a plugin's channels apart.
 
 A VST 3 host that turns on only the first output gets both hands there by itself.
+
+### Fingers
+
+With **Play chords** on, under **FINGERS**:
+
+- Bend one finger of the hand by the rod, and its own note of the chord moves to the nearest one that
+  fits: up, or down when the hand is low on the rod.
+- Each finger of the other hand plays its own type of riff: arpeggio, leaps, octaves or cascade.
+- **Step gap** is how far notes move at least, in steps of the scale.
+
+### Humming
+
+Press **Turn microphone on** and hum. Your voice picks chords that hold its note and plays along as a
+melody, in time and in key. It needs chords, so they are turned on with it. Like the camera, the
+microphone never turns on by itself.
+
+**Hum a phrase** takes down a whole phrase, up to a minute. It comes back as a song with chords, which
+goes round until it is stopped and is saved in the project. It follows when the key changes.
+
+The microphone also hears your speakers, so headphones work best.
+
+### The whole body
+
+Turn on **Whole body plays** under **BODY** and step back until all of you is in the picture. Raise a
+hand for higher notes, reach down for lower ones. The more you move, the louder it gets. Steps play
+notes or bring the next chord, sitting down plays an octave lower, and turning away makes the sound
+darker (CC 74). The mouse can still play the instrument.
 
 **In time.** With **Play chords** on, new chords wait for the next beat or bar, and melodies and the
 theremin's own note for the next half beat, beat or bar. The beats are the host's while it plays;
@@ -77,13 +107,16 @@ Needs CMake and Visual Studio 2022. Everything else is downloaded, at fixed vers
     ctest --test-dir build -C Release
     cmake --install build --config Release --prefix stage
 
-It also builds on Linux, to work on it there. That has no camera: `SPACEMIN_FILM` names a film to
-use instead, see `src/tracking/CameraFilm.cpp`.
+It also builds on Linux, to work on it there. That has no camera or microphone: `SPACEMIN_FILM` names
+a film and `SPACEMIN_HUM` a sound to use instead, see `src/tracking/CameraFilm.cpp` and
+`src/hum/MicrophoneFile.cpp`.
 
-- `src/engine`: hands to MIDI. No plugin, camera or interface in it.
+- `src/engine`: hands, bodies and voices to MIDI. No plugin, camera, microphone or interface in it.
+- `src/hum`: the microphone, the pitch of a voice, and hummed phrases to songs.
 - `src/midi`: the system's MIDI ports.
-- `src/tracking`: the camera and the hand model.
+- `src/tracking`: the camera, and the hand and body models.
 - `src/plugin`, `src/ui`: the iPlug2 plugin and what it draws.
 - `cmake/PatchIPlug.cmake`: gives iPlug2 its second MIDI output.
-- `models`: made from the web app's `hand_landmarker.task` by `tools/convert_models.py`.
+- `models`: made from the web app's `hand_landmarker.task` and `pose_landmarker_lite.task` by
+  `tools/convert_models.py`, and from its Basic Pitch by `tools/convert_basic_pitch.py`.
 - `resources/licenses`: the licences of what is built in.

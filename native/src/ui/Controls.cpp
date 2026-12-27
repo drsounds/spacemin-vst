@@ -27,12 +27,32 @@ void drawChoice(IGraphics& g, const IRECT& bounds, const char* value) {
 
 }  // namespace
 
+std::vector<std::string> wrap(IGraphics& g, const std::string& text, const IText& style, float width) {
+  std::vector<std::string> lines;
+  std::istringstream words(text);
+  std::string line, word;
+  while (words >> word) {
+    const std::string longer = line.empty() ? word : line + " " + word;
+    IRECT measured;
+    g.MeasureText(style, longer.c_str(), measured);
+    if (measured.W() <= width || line.empty()) {
+      line = longer;
+      continue;
+    }
+    lines.push_back(line);
+    line = word;
+  }
+  if (!line.empty()) lines.push_back(line);
+  return lines;
+}
+
 // --- ButtonControl ---
 
 ButtonControl::ButtonControl(const IRECT& bounds, std::function<Look()> look, std::function<void()> press)
     : IControl(bounds), mLook(std::move(look)), mPress(std::move(press)), mShown(mLook()) {}
 
 void ButtonControl::Draw(IGraphics& g) {
+  if (mShown.text.empty()) return;
   const IRECT box = mRECT.GetPadded(-1);
   if (mShown.lit) g.FillRoundRect(mMouseIsOver ? kGold : kPitchColor, box, kCorner);
   else g.FillRoundRect(faded(kCream, mMouseIsOver ? 0.2 : 0.1), box, kCorner);
@@ -40,7 +60,7 @@ void ButtonControl::Draw(IGraphics& g) {
 }
 
 void ButtonControl::OnMouseDown(float, float, const IMouseMod&) {
-  mPress();
+  if (!mShown.text.empty()) mPress();
   SetDirty(false);
 }
 
@@ -200,29 +220,10 @@ void HelpControl::Draw(IGraphics& g) {
   if (mParam < 0) return;
   const IText style = letters(14, faded(kCream, 0.7));
   float y = mRECT.T;
-  for (const std::string& line : wrap(g, helpFor(mParam), style)) {
+  for (const std::string& line : wrap(g, helpFor(mParam), style, mRECT.W())) {
     g.DrawText(style, line.c_str(), IRECT(mRECT.L, y, mRECT.R, y + 16));
     y += 16;
   }
-}
-
-std::vector<std::string> HelpControl::wrap(IGraphics& g, const std::string& text, const IText& style) const {
-  std::vector<std::string> lines;
-  std::istringstream words(text);
-  std::string line, word;
-  while (words >> word) {
-    const std::string longer = line.empty() ? word : line + " " + word;
-    IRECT measured;
-    g.MeasureText(style, longer.c_str(), measured);
-    if (measured.W() <= mRECT.W() || line.empty()) {
-      line = longer;
-      continue;
-    }
-    lines.push_back(line);
-    line = word;
-  }
-  if (!line.empty()) lines.push_back(line);
-  return lines;
 }
 
 }  // namespace spacemin::ui

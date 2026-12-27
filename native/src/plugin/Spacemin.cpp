@@ -17,9 +17,9 @@ namespace {
 
 constexpr int kNumPresets = 1;
 /** What the saved state begins with, to be raised if its layout ever changes. */
-constexpr int kStateVersion = 2;
-/** How many parameters there were in version 1, which also had no MIDI ports. */
-constexpr int kNumParamsInVersion1 = kHandPorts;
+constexpr int kStateVersion = 3;
+/** Version 1 had no MIDI ports, and neither it nor version 2 said how many parameters there were. */
+constexpr int kNumParamsInVersion1 = kHandPorts, kNumParamsInVersion2 = kHandPorts + 1;
 
 constexpr int kAllSoundOff = 120, kAllNotesOff = 123;
 
@@ -36,6 +36,44 @@ std::filesystem::path portsFile() {
 #endif
 }
 #endif
+
+void putSong(IByteChunk& chunk, const Song& song) {
+  const int notes = song.notes.size(), chords = song.chords.size();
+  chunk.Put(&song.beats);
+  chunk.Put(&notes);
+  for (const SongNote& note : song.notes) {
+    chunk.Put(&note.beat);
+    chunk.Put(&note.beats);
+    chunk.Put(&note.step);
+    chunk.Put(&note.alter);
+  }
+  chunk.Put(&chords);
+  for (const SongChord& chord : song.chords) {
+    chunk.Put(&chord.beat);
+    chunk.Put(&chord.degree);
+  }
+}
+
+/** Returns where the song ends, or -1. A song that makes no sense is left out. */
+int getSong(const IByteChunk& chunk, int at, Song& out) {
+  const auto get = [&](auto& value) { return at >= 0 && (at = chunk.Get(&value, at)) >= 0; };
+  Song song;
+  int notes = 0, chords = 0;
+  if (!get(song.beats) || !get(notes) || notes < 0 || notes > kSongNotes) return -1;
+  for (int i = 0; i < notes; i++) {
+    SongNote note;
+    if (!get(note.beat) || !get(note.beats) || !get(note.step) || !get(note.alter)) return -1;
+    song.notes.push(note);
+  }
+  if (!get(chords) || chords < 0 || chords > kSongChords) return -1;
+  for (int i = 0; i < chords; i++) {
+    SongChord chord;
+    if (!get(chord.beat) || !get(chord.degree)) return -1;
+    song.chords.push(chord);
+  }
+  out = isSong(song) ? song : Song();
+  return at;
+}
 
 }  // namespace
 
@@ -77,6 +115,19 @@ void Spacemin::chooseCamera(const std::string& id) {
   if (state == CameraTracker::State::On || state == CameraTracker::State::Starting) turnCameraOn();
 }
 
+void Spacemin::chooseMicrophone(const std::string& id) {
+  if (id == mMicrophoneId) return;
+  mMicrophoneId = id;
+  DirtyParametersFromUI();
+  const auto state = mHumming.state();
+  if (state == Humming::State::On || state == Humming::State::Starting) turnMicrophoneOn();
+}
+
+void Spacemin::deleteSong() {
+  mHumming.setSong({});
+  DirtyParametersFromUI();
+}
+
 void Spacemin::chooseSystemPort(bool rightHand, const std::string& name) {
   if (name == systemPort(rightHand)) return;
   (rightHand ? mRightPort : mLeftPort).choose(name);
@@ -88,6 +139,21 @@ void Spacemin::chooseSystemPort(bool rightHand, const std::string& name) {
 
 void Spacemin::OnIdle() {
   mTracker.setOptions(readCameraOptions(*this));
+
+  const Settings s = readSettings(*this);
+  const NowPlaying& now = mEngine.now();
+  if (!s.chordsOn && mHumming.state() != Humming::State::Off) mHumming.turnOff();
+  Humming::Options humming;
+  humming.sensitivity = s.humSensitivity;
+  humming.compose = {s.key, s.chordFormat, s.progression, now.tempo, now.meter, gridOf(s.melodyTiming, now.meter),
+                     gridOf(s.chordTiming, now.meter), s.humSnap, s.humKey};
+  mHumming.setOptions(humming);
+  // The project has something new to save.
+  if (const unsigned songs = mHumming.changes(); songs != mKnownSongs) {
+    mKnownSongs = songs;
+    DirtyParametersFromUI();
+  }
+
 #if IPLUG_DSP
   // Bypassed, blocks are no longer processed, but messages are: they let go of the notes.
   const bool bypassed = GetBypassed();
@@ -150,7 +216,10 @@ void Spacemin::ProcessBlock(sample**, sample** outputs, int nFrames) {
   settings.volumePort = routeOf(!pitchHandIsRight);
   mTracker.tryScene(mScene);
   const InstrumentPose pose = poseIn(mScene.view, camera.pose);
-  mEngine.process(nFrames, GetSampleRate(), mScene.hands, pose, settings, transport, mOutput);
+  mPerformance.hands = mScene.hands;
+  mPerformance.body = mScene.body;
+  mHumming.tryRead(mPerformance);
+  mEngine.process(nFrames, GetSampleRate(), mPerformance, pose, settings, transport, mOutput);
 }
 
 void Spacemin::ProcessMidiMsg(const IMidiMsg& msg) {
@@ -167,32 +236,49 @@ bool Spacemin::SerializeState(IByteChunk& chunk) const {
   chunk.PutStr(mCameraId.c_str());
   chunk.PutStr(systemPort(false).c_str());
   chunk.PutStr(systemPort(true).c_str());
+  chunk.PutStr(mMicrophoneId.c_str());
+  putSong(chunk, mHumming.song());
+  const int count = kNumParams;
+  chunk.Put(&count);
   return SerializeParams(chunk);
 }
 
 int Spacemin::UnserializeState(const IByteChunk& chunk, int startPos) {
   int version = 0;
-  const int afterVersion = chunk.Get(&version, startPos);
-  if (afterVersion < 0 || version < 1 || version > kStateVersion) return -1;
-  WDL_String camera;
-  const int afterCamera = chunk.GetStr(camera, afterVersion);
-  if (afterCamera < 0) return -1;
-  mCameraId = camera.Get();
-  if (version == 1) {
-    int at = afterCamera;
-    for (int i = 0; i < kNumParamsInVersion1 && at >= 0; i++) {
-      double value = 0;
-      at = chunk.Get(&value, at);
-      if (at >= 0) GetParam(i)->Set(value);
-    }
-    OnParamReset(kPresetRecall);
-    return at;
+  int at = chunk.Get(&version, startPos);
+  if (at < 0 || version < 1 || version > kStateVersion) return -1;
+  const auto text = [&] {
+    WDL_String out;
+    if (at >= 0) at = chunk.GetStr(out, at);
+    return std::string(out.Get());
+  };
+  const std::string camera = text();
+  std::string left = systemPort(false), right = systemPort(true), microphone;
+  Song song;
+  int count = version == 1 ? kNumParamsInVersion1 : kNumParamsInVersion2;
+  if (version >= 2) {
+    left = text();
+    right = text();
   }
-  WDL_String left, right;
-  const int afterLeft = chunk.GetStr(left, afterCamera);
-  const int afterRight = afterLeft < 0 ? -1 : chunk.GetStr(right, afterLeft);
-  if (afterRight < 0) return -1;
-  mLeftPort.choose(left.Get());
-  mRightPort.choose(right.Get());
-  return UnserializeParams(chunk, afterRight);
+  if (version >= 3) {
+    microphone = text();
+    if (at >= 0) at = getSong(chunk, at, song);
+    if (at >= 0) at = chunk.Get(&count, at);
+  }
+  if (at < 0 || count < 0) return -1;
+
+  mCameraId = camera;
+  mMicrophoneId = microphone;
+  mLeftPort.choose(left);
+  mRightPort.choose(right);
+  mHumming.setSong(song);
+  for (int i = 0; i < count && at >= 0; i++) {
+    double value = 0;
+    at = chunk.Get(&value, at);
+    if (at >= 0 && i < kNumParams) GetParam(i)->Set(value);
+  }
+  // What the project doesn't know yet plays as it does from the start.
+  for (int i = count; i < kNumParams; i++) GetParam(i)->SetToDefault();
+  OnParamReset(kPresetRecall);
+  return at;
 }
