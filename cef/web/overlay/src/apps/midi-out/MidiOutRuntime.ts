@@ -11,7 +11,7 @@ import type { AppRuntime, FrameContext, SceneAppContext } from "@/core/apps/type
 import type { KeyBus, KeySource } from "@/core/performance/KeyBus";
 import { hzToMidi, stepInScale } from "@/core/performance/music";
 import type { HandRole, ModTarget } from "@/core/performance/types";
-import { METERS } from "@/apps/chords/BeatClock";
+import { gridOf, METERS } from "@/apps/chords/BeatClock";
 import { flushMidi, hostClock, queueMidi, subscribeHost } from "./hostLink";
 import { LeadVoice, sendExpression, settle } from "./LeadVoice";
 import { MidiSink, NOWHERE, outOf } from "./MidiSink";
@@ -244,7 +244,11 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
    */
   private timeOf(source: KeySource): number | null {
     if (source === "song") return hostClock.line ?? hostClock.position;
-    return source === "chord" || source === "melody" || source === "hum" ? hostClock.line : null;
+    if (source === "chord") {
+      const s = pickSlice(CHORDS_DEFAULTS, this.ctx.currentSettings());
+      return hostClock.lineOn(gridOf(s.chordsTiming, s.chordsMeter));
+    }
+    return source === "melody" || source === "hum" ? hostClock.line : null;
   }
 
   /** Shows the host's tempo and meter on the chord dials, whose grid is made from them. */

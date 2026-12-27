@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import type { PoseTracker } from "@/apps/bodymin/PoseTracker";
 import { BeatClock } from "@/apps/chords/BeatClock";
+import type { HandTracker } from "@/apps/hands/HandTracker";
+import { giveWayToLoading } from "./giveWay";
 import { AHEAD, followHost, HostClock, type Transport } from "./hostClock";
 import { LeadVoice, settle, type LeadOptions } from "./LeadVoice";
 import { handOut, partOf, pitchIsLeft } from "./MidiOutRuntime";
@@ -185,6 +188,21 @@ describe("HostClock", () => {
     expect(host.line).toBe(6);
   });
 
+  test("a slow frame keeps a chord on its beat, not on the half beat after it", () => {
+    host.transport = playing(13.8, 0);
+    const clock = new BeatClock();
+    clock.tick(0, 80);
+    clock.start();
+    clock.tick(0.35, 80);
+    expect(clock.opens(1)).toBe(true);
+    expect(host.line).toBe(14.5);
+    expect(host.lineOn(1)).toBe(14);
+    expect(host.lineOn(0.5)).toBe(14.5);
+    // No bar began, so what changes now came with the half beat.
+    expect(host.lineOn(4)).toBe(14.5);
+    expect(host.lineOn(0)).toBe(14.5);
+  });
+
   test("a loop goes on counting, and its lines are where the host is", () => {
     host.transport = playing(7.8, 0);
     const clock = new BeatClock();
@@ -239,5 +257,41 @@ describe("HostClock", () => {
     clock.tick(2, 60);
     expect(clock.beat).toBeCloseTo(3);
     host.follow = true;
+  });
+});
+
+describe("giveWayToLoading", () => {
+  test("looking for hands rests while the body model loads, and only then", async () => {
+    let time = 0;
+    let looks = 0;
+    class Hands {
+      detect() {
+        time += 800;
+        return ++looks;
+      }
+    }
+    let loaded = () => {};
+    const poses = { create: () => new Promise<void>((done) => (loaded = done)) };
+    giveWayToLoading(
+      Hands as unknown as typeof HandTracker,
+      poses as unknown as typeof PoseTracker,
+      () => time,
+    );
+    const hands = new Hands();
+    expect([hands.detect(), hands.detect()]).toEqual([1, 2]);
+
+    const load = poses.create();
+    // Another camera's tracker has seen nothing yet, so it looks at once.
+    expect(new Hands().detect()).toBe(3);
+    expect(hands.detect()).toBe(2);
+    time += 1599;
+    expect(hands.detect()).toBe(2);
+    time += 1;
+    expect(hands.detect()).toBe(4);
+    expect(hands.detect()).toBe(4);
+
+    loaded();
+    await load;
+    expect([hands.detect(), hands.detect()]).toEqual([5, 6]);
   });
 });
