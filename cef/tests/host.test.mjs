@@ -282,62 +282,8 @@ async function test() {
   await second.reload();
   await start.waitFor();
   await start.click();
-  // PROBE, to be taken out again: why does the body model sometimes never load?
-  second.on("console", (m) => console.log("  page:", m.type(), m.text().slice(0, 300)));
-  second.on("pageerror", (e) => console.log("  page error:", String(e).slice(0, 300)));
-  second.on("requestfailed", (r) => console.log("  failed:", r.url(), r.failure()?.errorText));
-  const cdp = await second.context().newCDPSession(second);
-  for (let round = 1; round <= 6; round++) {
-    if (round > 1) {
-      await second.reload();
-      await start.waitFor();
-      await start.click();
-    }
-    const began = Date.now();
-    await second.evaluate(() => {
-      window.probeFrames = 0;
-      const count = () => (window.probeFrames++, requestAnimationFrame(count));
-      count();
-    });
-    let done = false;
-    for (let i = 0; i < 9 && !done; i++) {
-      const asked = Date.now();
-      const s = await second.evaluate(() => ({
-        frames: window.probeFrames,
-        visible: document.visibilityState,
-        now: Math.round(performance.now()),
-        body: document.querySelector("[data-testid=bodymin]")?.textContent,
-        text: document.body.innerText.replace(/\s+/g, " ").slice(0, 120),
-        files: performance
-          .getEntriesByType("resource")
-          .filter((r) => /mediapipe|models|vision/.test(r.name))
-          .map((r) => `${r.name.split("/").pop()} ${Math.round(r.startTime)}-${Math.round(r.responseEnd)}`),
-      }));
-      console.log(`  round ${round}, ${Date.now() - began} ms (answer took ${Date.now() - asked}):`, JSON.stringify(s));
-      done = !!s.body && !/Loading/.test(s.body);
-      if (!done && i === 7) {
-        await cdp.send("Profiler.enable");
-        await cdp.send("Profiler.start");
-        await wait(5000);
-        const { profile } = await cdp.send("Profiler.stop");
-        const hits = new Map();
-        const top = new Map();
-        profile.nodes.forEach((n) => {
-          const c = n.callFrame;
-          const name = `${c.functionName || "?"} ${c.url.split("/").pop()}:${c.lineNumber}:${c.columnNumber}`;
-          hits.set(name, (hits.get(name) ?? 0) + (n.hitCount ?? 0));
-        });
-        [...hits].sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([k, v]) => top.set(k, v));
-        console.log("  profile:", JSON.stringify([...top]));
-      }
-      if (!done) await wait(10_000);
-    }
-    console.log(`  round ${round}: ${done ? "loaded" : "STUCK"}`);
-    if (!done) screen(`stuck-${round}`);
-  }
-  // Without a graphics card this has taken more than a minute.
   await second.getByTestId("bodymin").filter({ hasText: "Nobody in the picture" }).waitFor({
-    timeout: 180_000,
+    timeout: 60_000,
   });
   // A note, or the question for one.
   await second.getByTestId("hum").filter({ hasText: /^([A-G]♯?\d|Hum…)$/ }).waitFor();
@@ -358,7 +304,7 @@ let ended = false;
 try {
   await Promise.race([
     test(),
-    wait(1_200_000, undefined, { ref: false }).then(() => {
+    wait(420_000, undefined, { ref: false }).then(() => {
       throw new Error("The test takes too long");
     }),
   ]);
