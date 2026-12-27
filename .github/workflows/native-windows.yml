@@ -1,12 +1,15 @@
+# The native plugin (native/): an installer and a zip file. Each build of main puts them on the
+# Releases page, as does a tag like native-v0.1.0. Those of a pull request are at the bottom of the
+# run's page.
 name: Native plugin (Windows)
 
 on:
   push:
     branches: [main]
     tags: ["native-v*"]
-    paths: ["native/**", ".github/workflows/native-windows.yml"]
+    paths: ["native/**", "LICENSE", ".github/workflows/native-windows.yml"]
   pull_request:
-    paths: ["native/**", ".github/workflows/native-windows.yml"]
+    paths: ["native/**", "LICENSE", ".github/workflows/native-windows.yml"]
   workflow_dispatch:
 
 permissions:
@@ -41,6 +44,10 @@ jobs:
         run: |
           cmake --install build --config Release --prefix stage
           version=$(sed -n 's/^#define PLUG_VERSION_STR "\(.*\)"/\1/p' native/config.h)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "native-v$version" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't fit version $version in native/config.h"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "name=Spacemin-$version-windows-x64" >> "$GITHUB_OUTPUT"
           find stage -type f
@@ -76,7 +83,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Resolve-Path "dist\*-setup.exe").Path
-          $files = "$env:CommonProgramFiles\VST3\Spacemin.vst3\Contents\x86_64-win\Spacemin.vst3", "$env:CommonProgramFiles\CLAP\Spacemin.clap", "$env:ProgramFiles\Spacemin\Spacemin.exe"
+          $files = "$env:CommonProgramFiles\VST3\Spacemin.vst3\Contents\x86_64-win\Spacemin.vst3", "$env:CommonProgramFiles\CLAP\Spacemin.clap", "$env:ProgramFiles\Spacemin\Spacemin.exe", "$env:ProgramFiles\Spacemin\LICENSE.txt"
           Start-Process -Wait $setup /S
           foreach ($file in $files) { if (-not (Test-Path $file)) { throw "$file wasn't installed" } }
           # The uninstaller runs from a copy of itself unless it is told where it is.
@@ -84,7 +91,6 @@ jobs:
           foreach ($file in $files) { if (Test-Path $file) { throw "$file is still there" } }
 
       - name: Make the zip
-        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: Compress-Archive -Path stage\* -DestinationPath "dist\${{ steps.stage.outputs.name }}.zip"
 
@@ -131,13 +137,15 @@ jobs:
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/native-v')
         with:
           name: release
           path: dist
+          compression-level: 0
+          retention-days: 1
 
   release:
-    if: startsWith(github.ref, 'refs/tags/native-v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/native-v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -150,4 +158,16 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Spacemin ${GITHUB_REF_NAME#native-v} (native)" --generate-notes
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag=$GITHUB_REF_NAME
+            title="Spacemin ${tag#native-v} (native)"
+          else
+            version=$(basename dist/*-setup.exe | sed -nE 's/^Spacemin-([0-9.]+)-.*/\1/p')
+            tag=native-v$version-build.$GITHUB_RUN_NUMBER
+            title="Spacemin $version (native), build $GITHUB_RUN_NUMBER"
+          fi
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$title" --generate-notes --notes "The native plugin and app, for 64-bit Windows. \
+          The file that ends with \`-setup.exe\` installs them. The zip file has the same files to copy yourself."
+

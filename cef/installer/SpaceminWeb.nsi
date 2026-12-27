@@ -27,6 +27,11 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 drsounds"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_COMPONENTSPAGE_NODESC
+; The GPL is no agreement that has to be accepted before use, so the button only goes on.
+!define MUI_PAGE_HEADER_SUBTEXT "${NAME} is free software."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "You may use, share and change ${NAME} under this licence. You don't have to accept it to use the plugin."
+!define MUI_LICENSEPAGE_BUTTON "$(^NextBtn)"
+!insertmacro MUI_PAGE_LICENSE "${FILES}\LICENSE.txt"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "${NAME} is installed"
@@ -75,6 +80,7 @@ Section "VST3 plugin (with the web app)"
   File /r "${FILES}\SpaceminWeb.vst3\*.*"
 
   SetOutPath "$INSTDIR"
+  File "${FILES}\LICENSE.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINSTALL}" "DisplayName" "${NAME}"
   WriteRegStr HKLM "${UNINSTALL}" "DisplayVersion" "${VERSION}"
@@ -99,6 +105,7 @@ Section "Uninstall"
   SetOutPath "$TEMP"
   RMDir /r "${BUNDLE}"
   Delete "$COMMONFILES64\CLAP\SpaceminWeb.clap"
+  Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTALL}"
