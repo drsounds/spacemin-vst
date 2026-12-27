@@ -249,7 +249,14 @@ assert(midi.some(([s]) => s === 0x92), "and brings chords");
 await page.getByRole("button", { name: "Hum a phrase" }).click();
 await page.waitForTimeout(4500);
 await page.getByRole("button", { name: "Finish the phrase" }).click();
-await page.getByRole("button", { name: "Stop the song" }).waitFor({ timeout: 90_000 });
+// The network that hears the notes is slow without a graphics card.
+await page
+  .getByRole("button", { name: "Stop the song" })
+  .waitFor({ timeout: 300_000 })
+  .catch(async (e) => {
+    await shot("no-song");
+    throw new Error(`No song: ${await page.getByTestId("hum").innerText()}`, { cause: e });
+  });
 const song = (await state())["thereminen:hum-song:v1"];
 assert(JSON.parse(song).notes.length >= 4, `a song of the phrase: ${song}`);
 await load({ ...humming, humRole: "chords" }, { "thereminen:hum-song:v1": song });
