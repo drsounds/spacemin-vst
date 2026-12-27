@@ -296,9 +296,13 @@ midi = await until("note from the body", async () => {
 await shot("bodymin");
 assert(notes(midi, 0x90).every(([s, , , , port]) => s === 0x91 && port === 1), "as the theremin");
 await load({});
-await page.waitForTimeout(1500);
-midi = [...midi, ...(await take())];
-assert.equal(notes(midi, 0x90).length, notes(midi, 0x80).length, "and every note ends");
+// Its sound fades by the frame, and frames are slow without a graphics card.
+await until("end to every note", async () => {
+  midi = [...midi, ...(await take())];
+  return notes(midi, 0x90).length === notes(midi, 0x80).length;
+});
+await page.waitForTimeout(500);
+assert.deepEqual(notes(await take(), 0x90), [], "and nothing starts again");
 
 assert.deepEqual(problems, []);
 await browser.close();
