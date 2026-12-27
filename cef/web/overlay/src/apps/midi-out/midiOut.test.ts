@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import type { PoseTracker } from "@/apps/bodymin/PoseTracker";
 import { BeatClock } from "@/apps/chords/BeatClock";
+import type { HandTracker } from "@/apps/hands/HandTracker";
+import { giveWayToLoading } from "./giveWay";
 import { AHEAD, followHost, HostClock, type Transport } from "./hostClock";
 import { LeadVoice, settle, type LeadOptions } from "./LeadVoice";
 import { handOut, partOf, pitchIsLeft } from "./MidiOutRuntime";
@@ -254,5 +257,41 @@ describe("HostClock", () => {
     clock.tick(2, 60);
     expect(clock.beat).toBeCloseTo(3);
     host.follow = true;
+  });
+});
+
+describe("giveWayToLoading", () => {
+  test("looking for hands rests while the body model loads, and only then", async () => {
+    let time = 0;
+    let looks = 0;
+    class Hands {
+      detect() {
+        time += 800;
+        return ++looks;
+      }
+    }
+    let loaded = () => {};
+    const poses = { create: () => new Promise<void>((done) => (loaded = done)) };
+    giveWayToLoading(
+      Hands as unknown as typeof HandTracker,
+      poses as unknown as typeof PoseTracker,
+      () => time,
+    );
+    const hands = new Hands();
+    expect([hands.detect(), hands.detect()]).toEqual([1, 2]);
+
+    const load = poses.create();
+    // Another camera's tracker has seen nothing yet, so it looks at once.
+    expect(new Hands().detect()).toBe(3);
+    expect(hands.detect()).toBe(2);
+    time += 1599;
+    expect(hands.detect()).toBe(2);
+    time += 1;
+    expect(hands.detect()).toBe(4);
+    expect(hands.detect()).toBe(4);
+
+    loaded();
+    await load;
+    expect([hands.detect(), hands.detect()]).toEqual([5, 6]);
   });
 });
