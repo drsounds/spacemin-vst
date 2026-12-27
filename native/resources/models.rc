@@ -1,7 +1,13 @@
-// The hand model, see src/tracking/Models.cpp
+// The models, see src/tracking/Models.cpp
 #include "resource.h"
 
-IDR_DETECTOR_PARAM  RCDATA "..\\models\\hand_detector.param"
-IDR_DETECTOR_BIN    RCDATA "..\\models\\hand_detector.bin"
-IDR_LANDMARKS_PARAM RCDATA "..\\models\\hand_landmarks.param"
-IDR_LANDMARKS_BIN   RCDATA "..\\models\\hand_landmarks.bin"
+IDR_HAND_DETECTOR_PARAM  RCDATA "..\\models\\hand_detector.param"
+IDR_HAND_DETECTOR_BIN    RCDATA "..\\models\\hand_detector.bin"
+IDR_HAND_LANDMARKS_PARAM RCDATA "..\\models\\hand_landmarks.param"
+IDR_HAND_LANDMARKS_BIN   RCDATA "..\\models\\hand_landmarks.bin"
+IDR_POSE_DETECTOR_PARAM  RCDATA "..\\models\\pose_detector.param"
+IDR_POSE_DETECTOR_BIN    RCDATA "..\\models\\pose_detector.bin"
+IDR_POSE_LANDMARKS_PARAM RCDATA "..\\models\\pose_landmarks.param"
+IDR_POSE_LANDMARKS_BIN   RCDATA "..\\models\\pose_landmarks.bin"
+IDR_PITCH_PARAM          RCDATA "..\\models\\basic_pitch.param"
+IDR_PITCH_BIN            RCDATA "..\\models\\basic_pitch.bin"

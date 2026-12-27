@@ -48,7 +48,10 @@
     "midiChordChannel": "CHORD CHANNEL",
     "midiMelodyChannel": "MELODY AND VOLUME HAND CHANNEL",
     "midiKeysChannel": "KEYS CHANNEL",
-    "midiHands": "THE HANDS' MIDI OUTPUTS"
+    "midiHands": "THE HANDS' MIDI OUTPUTS",
+    "midiHumChannel": "HUMMING CHANNEL",
+    "midiStepChannel": "STEPS CHANNEL",
+    "bodyminTurn": "TURNING AWAY DARKENS"
   },
   "apps": {
     "midi-out": {
@@ -86,6 +89,15 @@
       "together": "Everything goes to the first output. The channels below tell the hands apart.",
       "left": "Only the left hand sends. Load the plugin on another track for the right hand.",
       "right": "Only the right hand sends. Load the plugin on another track for the left hand."
+    }
+  },
+  "bodymin": {
+    "how": "Raise a hand for higher notes, reach down for lower ones. The more you move, the louder it gets, so clean, dance or walk around. Sitting or lying down plays an octave lower, and turning your back sends a lower brightness (CC 74)."
+  },
+  "hum": {
+    "headphonesHint": "Wear headphones: the microphone also hears what your DAW plays through the speakers. The switch turns the microphone's echo filter off, which follows a voice best.",
+    "mic": {
+      "denied": "The microphone isn't allowed. Allow it for desktop apps in Windows' privacy settings, then turn humming off and on again."
     }
   }
 }

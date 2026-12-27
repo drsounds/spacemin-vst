@@ -31,6 +31,10 @@ export type MidiOutSettings = {
   /** The volume hand's: melodies, its volume and its gesture. */
   midiMelodyChannel: number;
   midiKeysChannel: number;
+  /** The humming voice and its songs. */
+  midiHumChannel: number;
+  /** The notes of a walking body. */
+  midiStepChannel: number;
 };
 
 export const MIDI_OUT_DEFAULTS: MidiOutSettings = {
@@ -44,5 +48,7 @@ export const MIDI_OUT_DEFAULTS: MidiOutSettings = {
   midiChordChannel: 3,
   midiMelodyChannel: 1,
   midiKeysChannel: 2,
+  midiHumChannel: 4,
+  midiStepChannel: 5,
 };
 export const MIDI_OUT_SETTING_KEYS = Object.keys(MIDI_OUT_DEFAULTS) as (keyof MidiOutSettings)[];

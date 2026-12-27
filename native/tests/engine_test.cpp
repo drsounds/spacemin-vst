@@ -33,6 +33,11 @@ struct Player : NoteOutput {
     input.reach = 1;
   }
   std::set<int>& of(Voice voice) { return voice == Voice::Chord ? chord : melody; }
+  std::set<int> pitches(const std::set<int>& notes) {
+    std::set<int> out;
+    for (int n : notes) out.insert(n % 12);
+    return out;
+  }
   void noteOn(int note, double, Voice voice) override {
     CHECK(of(voice).insert(note).second);
     if (voice == Voice::Melody) log.push_back(note);
@@ -60,7 +65,8 @@ struct Rig : MidiSink {
   };
   static constexpr double kRate = 48000;
   Engine engine;
-  Hands hands;
+  Performance performance;
+  Hands& hands = performance.hands;
   InstrumentPose pose{0, -0.1, -0.5, 1, false};
   Settings s;
   Transport transport;
@@ -75,7 +81,7 @@ struct Rig : MidiSink {
   }
   void run(double seconds) {
     for (const long end = time + static_cast<long>(seconds * kRate); time < end; time += block) {
-      engine.process(block, kRate, hands, pose, s, transport, *this);
+      engine.process(block, kRate, performance, pose, s, transport, *this);
       if (transport.playing) transport.position += block / kRate * transport.tempo / 60;
       transport.barStart = std::floor(transport.position / 4) * 4;
     }
@@ -146,7 +152,19 @@ TEST("every chord and every melody note is in the scale, and they never share a 
           CHECK(before[0] % 12 == chordRoot(degree, key));
           CHECK(std::set<int>(before.begin(), before.end()).size() == static_cast<size_t>(before.size()));
           for (int n : before) CHECK(inScale(n) && n <= kChordTop);
-          for (int step = 0; step < 8; step++) CHECK(inScale(melodyNote(degree, step, key)) && melodyNote(degree, step, key) > kChordTop);
+          const Shape shape = chordShape(chordNotes(degree, key, static_cast<ChordFormat>(format)));
+          const int base = melodyRoot(chordRoot(degree, key), before);
+          std::set<int> melody;
+          for (int f = 0; f < kFingers; f++) {
+            melody.insert(fingerNote(f, shape));
+            for (int gap = 1; gap <= 4; gap++)
+              for (int n : riffNotes(static_cast<Riff>(f), shape, gap)) melody.insert(n);
+          }
+          // Notes of the chord, in the octaves right above it.
+          for (int above : melody) {
+            CHECK(std::any_of(before.begin(), before.end(), [&](int n) { return (base + above - n) % 12 == 0; }));
+            CHECK(base + above > before.back() && base + above <= before[1] + 12 + 11 + 24);
+          }
         }
       }
 })
@@ -162,6 +180,68 @@ TEST("chords flow: C to F keeps the C and moves the rest by a step", {
     CHECK(nearest <= 2);
   }
   CHECK(shared == 1);
+})
+
+TEST("with a step gap, every new chord leaps on top, and every riff between its notes", {
+  for (int scale = 0; scale < static_cast<int>(ChordScale::Count); scale++)
+    for (int format = 0; format < static_cast<int>(ChordFormat::Count); format++)
+      for (int from = 0; from < 7; from++) {
+        const Key key{9, static_cast<ChordScale>(scale)};
+        const NoteSet notes = chordNotes(from, key, static_cast<ChordFormat>(format));
+        const Chord a = voiceChord(notes, {}, 2);
+        for (int to = 0; to < 7; to++) {
+          const Chord b = voiceChord(chordNotes(to, key, static_cast<ChordFormat>(format)), a, 2);
+          if (from != to) CHECK(std::abs(b.back() - a.back()) >= 3);
+        }
+        for (int gap = 1; gap <= 4; gap++) {
+          std::set<RiffNotes> riffs;
+          for (int f = 0; f < kFingers; f++) {
+            const RiffNotes riff = riffNotes(static_cast<Riff>(f), chordShape(notes), gap);
+            for (int i = 1; i < kRiffLength; i++) CHECK(std::abs(riff[i] - riff[i - 1]) >= gapSemitones(gap));
+            riffs.insert(riff);
+          }
+          CHECK(riffs.size() == 4);
+        }
+      }
+})
+
+TEST("a finger moves its own note of the chord to the nearest one that fits", {
+  const Chord c{48, 60, 64, 67};
+  // E to F (sus4), G to A (sixth), C to D (add9).
+  CHECK(bendNotes(c, {1}, 1, kC) == Chord{48, 60, 65, 67});
+  CHECK(bendNotes(c, {2}, 1, kC) == Chord{48, 60, 64, 69});
+  CHECK(bendNotes(c, {0}, 1, kC) == Chord{48, 62, 64, 67});
+  CHECK(bendNotes(c, {1}, -1, kC) == Chord{48, 60, 62, 67});
+  CHECK(bendNotes(c, {2, 1}, 1, kC) == Chord{48, 60, 65, 69});
+  CHECK(bendNotes(c, {}, 1, kC) == c);
+  // With a step gap it goes further: E leaps to A, G to B.
+  CHECK(bendNotes(c, {1}, 1, kC, 2) == Chord{48, 60, 69, 67});
+  CHECK(bendNotes(c, {2}, 1, kC, 2) == Chord{48, 60, 64, 71});
+})
+
+TEST("whatever the fingers do, the chord stays in the scale and nothing rubs that didn't", {
+  const auto rubs = [](const Chord& chord) {
+    int count = 0;
+    for (int i = 0; i < chord.size(); i++)
+      for (int k = 0; k < i; k++) count += std::abs(chord[i] - chord[k]) % 12 == 1;
+    return count;
+  };
+  for (int scale = 0; scale < static_cast<int>(ChordScale::Count); scale++)
+    for (int format = 0; format < static_cast<int>(ChordFormat::Count); format++)
+      for (int degree = 0; degree < 7; degree++)
+        for (int by : {-2, -1, 1, 2})
+          for (int mask = 0; mask < 16; mask++) {
+            const Key key{9, static_cast<ChordScale>(scale)};
+            const Chord chord = voiceChord(chordNotes(degree, key, static_cast<ChordFormat>(format)), {});
+            Fingers fingers;
+            for (int f = 0; f < kFingers; f++)
+              if (mask & 1 << f) fingers.push(f);
+            const Chord bent = bendNotes(chord, fingers, by, key, 1 + mask % 4);
+            const auto& steps = chordScaleSteps(key.scale);
+            for (int n : bent) CHECK(std::find(steps.begin(), steps.end(), mod(n - 9, 12)) != steps.end());
+            CHECK(std::set<int>(bent.begin(), bent.end()).size() == static_cast<size_t>(bent.size()));
+            CHECK(bent[0] == chord[0] && rubs(bent) <= rubs(chord));
+          }
 })
 
 TEST("one note of the chord moves at a time, and nothing goes under the bass", {
@@ -195,8 +275,10 @@ TEST("the latest bent finger plays, and a fist is a rest", {
   CHECK(r.read(hand({})) == -1);
   CHECK(r.read(hand({0})) == 0);
   CHECK(r.read(hand({0, 2})) == 2);
+  CHECK(r.held() == 2 && r.heldAt(0) == 0 && r.heldAt(1) == 2);
   CHECK(r.read(hand({0})) == 0);
   CHECK(r.read(hand({0, 1, 2, 3})) == -1);
+  CHECK(r.held() == 0);
 })
 
 TEST("a filmed hand is placed where it stood, mirrored for a selfie", {
@@ -307,7 +389,8 @@ TEST("a held finger plays its riff in time and follows the chord", {
   p.frames(61);
   CHECK(p.log == std::vector<int>({72, 76, 79}));
   p.show(true);
-  CHECK(*p.melody.begin() == 86);
+  // The next note of the riff, now in G major.
+  CHECK(std::set<int>({7, 11, 2}).count(*p.melody.begin() % 12) == 1);
   p.input.finger = -1;
   p.frames(1);
   CHECK(p.melody.empty());
@@ -317,6 +400,41 @@ TEST("a held finger plays its riff in time and follows the chord", {
   held.input.finger = 1;
   held.frames(60);
   CHECK(held.log == std::vector<int>({76}));
+})
+
+TEST("another finger changes the riff on the way, without starting over", {
+  Player p;
+  p.input.finger = 0;
+  p.frames(50);
+  p.input.finger = 1;
+  p.frames(26);
+  // Place 2 and 3 of the leaps: the root, the fifth.
+  CHECK(p.log == std::vector<int>({72, 76, 72, 79}));
+  CHECK(p.player.finger() == 1);
+  p.input.finger = -1;
+  p.frames(1);
+  CHECK(p.player.finger() == -1);
+})
+
+TEST("fingers change the chord while it sounds, and the melody goes along", {
+  Player p;
+  p.o.riffs = false;
+  p.input.finger = 1;
+  p.frames(1);
+  const std::set<int> plain = p.chord;
+  int third = -2;
+  for (int n : plain) {
+    third++;
+    if (third >= 0 && n % 12 == 4) break;
+  }
+  p.input.bends = {third};
+  p.frames(1);
+  CHECK(p.player.moves().size() == 1 && p.player.moves()[0].from % 12 == 4 && p.player.moves()[0].to % 12 == 5);
+  CHECK(p.pitches(p.chord) == std::set<int>({0, 5, 7}));
+  CHECK(p.melody == std::set<int>({77}));
+  p.input.bends.clear();
+  p.frames(1);
+  CHECK(p.chord == plain && p.melody == std::set<int>({76}));
 })
 
 TEST("in time, a gesture waits for the next beat or bar", {

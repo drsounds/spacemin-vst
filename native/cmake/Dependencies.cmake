@@ -11,7 +11,7 @@ function(spacemin_fetch name url hash)
   set(${lower}_SOURCE_DIR ${${lower}_SOURCE_DIR} PARENT_SCOPE)
 endfunction()
 
-# --- ncnn runs the hand model ---
+# --- ncnn runs the models ---
 
 spacemin_fetch(ncnn
   https://github.com/Tencent/ncnn/archive/refs/tags/20261020.tar.gz
@@ -26,8 +26,9 @@ set(NCNN_DISABLE_EXCEPTION OFF CACHE BOOL "" FORCE)
 
 # Of its many layers, only the ones that the models have, and those that these use themselves.
 set(layers
-  BinaryOp Convolution ConvolutionDepthWise InnerProduct Input Interp Padding Pooling PReLU Sigmoid Split
-  Cast Clip Convolution1D Crop Dequantize Flatten Packing Quantize ReLU Requantize)
+  BinaryOp Clip Concat Convolution ConvolutionDepthWise InnerProduct Input Interp MemoryData Padding PixelShuffle Pooling
+  PReLU Sigmoid Split
+  Cast Convolution1D Crop Dequantize Flatten Packing Quantize ReLU Requantize)
 file(STRINGS "${ncnn_SOURCE_DIR}/src/CMakeLists.txt" lines REGEX "^ncnn_add_layer\\(")
 foreach(line ${lines})
   string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9]+).*" "\\1" layer "${line}")

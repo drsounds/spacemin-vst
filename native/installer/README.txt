@@ -1,5 +1,6 @@
 SPACEMIN
-A theremin in front of your camera that plays MIDI. It makes no sound of its own.
+A theremin in front of your camera that plays MIDI. You can also hum to it, or play with your whole
+body. It makes no sound of its own.
 
 What is in this folder, and where it goes:
 

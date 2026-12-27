@@ -41,6 +41,7 @@ public:
   T& operator[](int i) { return mItems[i]; }
   const T& operator[](int i) const { return mItems[i]; }
   T& back() { return mItems[mSize - 1]; }
+  const T& back() const { return mItems[mSize - 1]; }
   const T* begin() const { return mItems.data(); }
   const T* end() const { return mItems.data() + mSize; }
   T* begin() { return mItems.data(); }

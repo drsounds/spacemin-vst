@@ -5,7 +5,9 @@ VST 3 SDK                 https://github.com/steinbergmedia/vst3sdk (MIT)
 CLAP and CLAP helpers     https://github.com/free-audio/clap        (MIT)
 Chromium Embedded Framework  https://github.com/chromiumembedded/cef (BSD)
 Chromium                  https://www.chromium.org                  (BSD, and others)
-MediaPipe and its hand landmark model  https://github.com/google-ai-edge/mediapipe (Apache 2.0)
+MediaPipe and its hand and pose landmark models  https://github.com/google-ai-edge/mediapipe (Apache 2.0)
+Basic Pitch and its model https://github.com/spotify/basic-pitch-ts (Apache 2.0)
+TensorFlow.js             https://github.com/tensorflow/tfjs        (Apache 2.0)
 Thereminen                https://github.com/drsounds/thereminen
 
 The full texts of the first five are in this folder. Chromium's own list of everything in it is at

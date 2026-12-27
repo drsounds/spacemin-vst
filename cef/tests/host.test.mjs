@@ -3,8 +3,8 @@
 //
 //   node host.test.mjs <build folder> [folder for screenshots]
 //
-// Playwright's mouse plays on the page inside the plugin's window, and Chromium's own fake camera
-// stands in for a real one.
+// Playwright's mouse plays on the page inside the plugin's window, and Chromium's own fake camera and
+// microphone stand in for real ones.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
@@ -271,6 +271,25 @@ async function test() {
   await wait(1500);
   screen("5-camera");
 
+  step("The body model loads, and the microphone listens");
+  await second.evaluate(() =>
+    localStorage.setItem(
+      "thereminen:settings:v1",
+      JSON.stringify({ chordsOn: true, humOn: true, bodyminOn: true }),
+    ),
+  );
+  await wait(300);
+  await second.reload();
+  await start.waitFor();
+  await start.click();
+  await second.getByTestId("bodymin").filter({ hasText: "Nobody in the picture" }).waitFor({
+    timeout: 60_000,
+  });
+  // A note, or the question for one.
+  await second.getByTestId("hum").filter({ hasText: /^([A-G]♯?\d|Hum…)$/ }).waitFor();
+  await second.getByRole("button", { name: "Hum a phrase" }).waitFor();
+  screen("6-body-and-voice");
+
   step("Everything ends with the DAW");
   await other.tell("quit");
   assert.equal(await other.ended, 0);
@@ -285,7 +304,7 @@ let ended = false;
 try {
   await Promise.race([
     test(),
-    wait(300_000, undefined, { ref: false }).then(() => {
+    wait(420_000, undefined, { ref: false }).then(() => {
       throw new Error("The test takes too long");
     }),
   ]);

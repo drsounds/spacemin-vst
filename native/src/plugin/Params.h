@@ -69,6 +69,27 @@ enum Param {
   kHandsVisible,
   // Added later
   kHandPorts,
+  kFingerChords,
+  kGap,
+  // Humming
+  kHumRole,
+  kHumSnap,
+  kHumInterval,
+  kHumOctave,
+  kHumLevel,
+  kHumKey,
+  kHumSensitivity,
+  kHumChannel,
+  // The whole body
+  kBodyOn,
+  kBodySensitivity,
+  kBodyStill,
+  kBodySteps,
+  kStepLevel,
+  kBodyPosture,
+  kBodyTurn,
+  kBodyVisible,
+  kStepChannel,
   kNumParams
 };
 

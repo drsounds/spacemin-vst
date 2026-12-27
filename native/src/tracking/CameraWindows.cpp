@@ -16,6 +16,8 @@
 #include <cstring>
 #include <mutex>
 
+#include "../WindowsText.h"
+
 using Microsoft::WRL::ComPtr;
 
 namespace spacemin {
@@ -58,13 +60,6 @@ CameraProblem problemOf(HRESULT error) {
     case HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED): return CameraProblem::Missing;
     default: return CameraProblem::Failed;
   }
-}
-
-std::string utf8(const wchar_t* text) {
-  const int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-  std::string out(size > 0 ? size - 1 : 0, '\0');
-  if (size > 1) WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), size, nullptr, nullptr);
-  return out;
 }
 
 std::string attribute(IMFActivate* device, const GUID& key) {

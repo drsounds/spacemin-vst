@@ -275,10 +275,13 @@ bool Page::OnBeforeDownload(CefRefPtr<CefBrowser>, CefRefPtr<CefDownloadItem>, c
 bool Page::OnRequestMediaAccessPermission(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>,
                                           const CefString& origin, uint32_t wanted,
                                           CefRefPtr<CefMediaAccessCallback> callback) {
-  // The camera and nothing else. The page asks when "Play with camera" is pressed, and Windows
-  // has a switch for it in its privacy settings.
-  const bool camera = wanted == CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE;
-  callback->Continue(camera && isOurs(origin) ? wanted : CEF_MEDIA_PERMISSION_NONE);
+  // The camera and the microphone, never the screen. The page asks when "Play with camera" is
+  // pressed and when humming is switched on, and Windows has switches for both in its privacy
+  // settings.
+  constexpr uint32_t kAllowed =
+      CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE | CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE;
+  const bool allowed = (wanted & ~kAllowed) == 0;
+  callback->Continue(allowed && isOurs(origin) ? wanted : CEF_MEDIA_PERMISSION_NONE);
   return true;
 }
 

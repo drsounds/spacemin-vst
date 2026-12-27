@@ -2,12 +2,16 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "Theme.h"
 
 namespace spacemin::ui {
 
-/** A word or two to press. */
+/** Breaks a text into lines no wider than `width`. */
+std::vector<std::string> wrap(IGraphics& g, const std::string& text, const IText& style, float width);
+
+/** A word or two to press. Without a text there is no button. */
 class ButtonControl final : public IControl {
 public:
   struct Look {
@@ -83,7 +87,6 @@ public:
   bool IsDirty() override;
 
 private:
-  std::vector<std::string> wrap(IGraphics& g, const std::string& text, const IText& style) const;
   int mParam = -1;
 };
 

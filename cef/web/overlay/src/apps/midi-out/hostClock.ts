@@ -29,6 +29,8 @@ export class HostClock {
   follow = true;
   /** The host position of the line of the grid that this frame crossed. */
   line: number | null = null;
+  /** The host position of this frame; null while the host stands still. */
+  position: number | null = null;
   /** Whole bars added after loops and jumps back. */
   private added = 0;
 
@@ -51,13 +53,15 @@ export class HostClock {
     return Math.max(beat + this.added, last ?? -Infinity);
   }
 
-  /** Notes the line between two beats, if there is one. */
+  /** Notes where the host is at `beat`, and the line between two beats, if there is one. */
   cross(before: number, beat: number) {
-    const line = Math.floor(beat / LINE) * LINE;
     const t = this.transport;
-    if (!t || line <= before) return;
+    if (!t) return;
     const bars = Math.round(t.barStart / t.barLength) * t.barLength;
-    this.line = line - this.added - bars + t.barStart;
+    const inHost = (b: number) => b - this.added - bars + t.barStart;
+    this.position = inHost(beat);
+    const line = Math.floor(beat / LINE) * LINE;
+    if (line > before) this.line = inHost(line);
   }
 }
 

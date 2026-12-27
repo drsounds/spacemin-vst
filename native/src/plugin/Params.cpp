@@ -10,6 +10,9 @@ namespace {
 /** Where the two ends of the range begin; the parameters count from there. */
 constexpr int kLowestLow = 24, kLowestHigh = 36;
 
+/** The second voices to choose from, in steps of the scale. */
+constexpr int kIntervals[] = {0, 2, 4, 5, 7, -2, -5};
+
 }  // namespace
 
 void defineParams(IPluginBase& plugin) {
@@ -93,6 +96,28 @@ void defineParams(IPluginBase& plugin) {
   toggle(kFingerMelodies, "Finger melodies", s.fingerMelodies);
   toggle(kRiffs, "Riffs", s.riffs);
   percent(kMelodyLevel, "Melody velocity", s.melodyLevel);
+  toggle(kFingerChords, "Fingers change chords", s.fingerChords);
+  plugin.GetParam(kGap)->InitInt("Step gap", s.gap, 1, 4, "", 0, group);
+
+  group = "Humming";
+  choice(kHumRole, "Humming plays", s.humRole, {"chords and melody", "chords", "melody"});
+  choice(kHumSnap, "Humming follows", s.humSnap, {"the chord", "the scale", "the nearest note"});
+  choice(kHumInterval, "Second voice", 0,
+         {"none", "a third above", "a fifth above", "a sixth above", "an octave above", "a third below", "a sixth below"});
+  plugin.GetParam(kHumOctave)->InitInt("Octaves up", s.humOctave, -1, 3, "", 0, group);
+  percent(kHumLevel, "Humming velocity", s.humLevel);
+  choice(kHumKey, "Hummed phrase", s.humKey, {"moved to the key", "kept where it is"});
+  percent(kHumSensitivity, "Mic sensitivity", s.humSensitivity);
+
+  group = "Body";
+  toggle(kBodyOn, "Whole body plays", camera.body);
+  percent(kBodySensitivity, "Movement sensitivity", s.bodySensitivity);
+  percent(kBodyStill, "Volume when still", s.bodyStill);
+  choice(kBodySteps, "Steps play", s.bodySteps, {"a note", "the next chord", "nothing"});
+  percent(kStepLevel, "Step velocity", s.stepLevel);
+  toggle(kBodyPosture, "Sitting plays lower", s.bodyPosture);
+  toggle(kBodyTurn, "Turning away softens", s.bodyTurn);
+  toggle(kBodyVisible, "Show body", true);
 
   group = "MIDI";
   choice(kLeadMode, "Theremin plays", s.leadMode, {"what suits the tuning", "pitch bend", "separate notes"});
@@ -102,6 +127,8 @@ void defineParams(IPluginBase& plugin) {
   channel(kLeadChannel, "Theremin channel", s.leadChannel);
   channel(kChordChannel, "Chord channel", s.chordChannel);
   channel(kMelodyChannel, "Melody channel", s.melodyChannel);
+  channel(kHumChannel, "Humming channel", s.humChannel);
+  channel(kStepChannel, "Step channel", s.stepChannel);
   controller(kVolumeController, "Volume hand", s.volumeController);
   controller(kPinchVolume, "Pinch, volume hand", s.pinchVolume);
   controller(kPinchPitch, "Pinch, pitch hand", s.pinchPitch);
@@ -140,7 +167,35 @@ const char* helpFor(int param) {
     case kFingerMelodies:
       return "The other hand plays melodies instead of volume: bend one finger at a time. Each has its own note in the "
              "chord. A closed fist is a rest.";
-    case kRiffs: return "A finger you hold goes on with a riff.";
+    case kRiffs:
+      return "Each finger is a type of riff: the index finger climbs and falls, the middle finger leaps, the ring finger "
+             "swings between octaves and the little finger tumbles down. They play the notes of the chord, right above it.";
+    case kFingerChords:
+      return "Bend one finger of the hand by the rod to move its own note of the chord to the nearest one that fits: up, or "
+             "down when the hand is low on the rod. The index finger has the lowest note. Straighten it and the note goes "
+             "back.";
+    case kGap:
+      return "How far notes move at least: from one note of a riff to the next, when a finger changes the chord, and on top "
+             "of each new chord. 1 is any step of the scale, 2 a third, 3 a fourth and 4 a fifth.";
+    case kHumRole:
+      return "Hum, and your voice joins in: its pitch picks chords that hold the note, and plays along as a melody. Both "
+             "keep to the beat and the key under Chords. The sound never leaves this computer.";
+    case kHumSnap: return "What the hummed melody is pulled to.";
+    case kHumInterval: return "Another voice that goes along with yours, in the scale.";
+    case kHumKey:
+      return "Press Hum a phrase, hum, and press again. It comes back as a song with chords, in time and in key. A phrase in "
+             "another key is moved to yours, or its notes are pulled to your key where they are.";
+    case kHumSensitivity: return "How soft a voice is still heard. Headphones help: the microphone also hears your speakers.";
+    case kHumChannel: return "The voice's and the hummed song's. It goes along with the hand by the rod.";
+    case kBodyOn:
+      return "Step back until all of you is in the picture. Raise a hand for higher notes, reach down for lower ones. The "
+             "more you move, the louder it gets, so clean, dance or walk around.";
+    case kBodySensitivity: return "How small a movement is heard.";
+    case kBodyStill: return "How loud it plays while you stand still.";
+    case kBodySteps: return "What each step does while you walk. The next chord needs Play chords; without it steps play notes.";
+    case kBodyPosture: return "Sitting or lying down plays an octave lower.";
+    case kBodyTurn: return "Turning your back makes the sound darker, with brightness (CC 74).";
+    case kStepChannel: return "The notes your steps play. It goes along with the hand by the rod.";
     case kLeadMode:
       return "Pitch bend glides like a theremin. Separate notes step. What suits the tuning: notes when the pitch is "
              "pulled to a scale or chord, bend otherwise.";
@@ -194,12 +249,31 @@ Settings readSettings(const IPluginBase& plugin) {
   s.fingerMelodies = on(kFingerMelodies);
   s.riffs = on(kRiffs);
   s.melodyLevel = value(kMelodyLevel);
+  s.fingerChords = on(kFingerChords);
+  s.gap = whole(kGap);
+
+  choose(kHumRole, s.humRole);
+  choose(kHumSnap, s.humSnap);
+  s.humInterval = kIntervals[whole(kHumInterval)];
+  s.humOctave = whole(kHumOctave);
+  s.humLevel = value(kHumLevel);
+  choose(kHumKey, s.humKey);
+  s.humSensitivity = value(kHumSensitivity);
+
+  s.bodySensitivity = value(kBodySensitivity);
+  s.bodyStill = value(kBodyStill);
+  choose(kBodySteps, s.bodySteps);
+  s.stepLevel = value(kStepLevel);
+  s.bodyPosture = on(kBodyPosture);
+  s.bodyTurn = on(kBodyTurn);
 
   choose(kLeadMode, s.leadMode);
   s.bendRange = whole(kBendRange);
   s.leadChannel = whole(kLeadChannel) - 1;
   s.chordChannel = whole(kChordChannel) - 1;
   s.melodyChannel = whole(kMelodyChannel) - 1;
+  s.humChannel = whole(kHumChannel) - 1;
+  s.stepChannel = whole(kStepChannel) - 1;
   choose(kVolumeController, s.volumeController);
   choose(kPinchVolume, s.pinchVolume);
   choose(kPinchPitch, s.pinchPitch);
@@ -216,6 +290,7 @@ CameraTracker::Options readCameraOptions(const IPluginBase& plugin) {
   out.fov = value(kCameraFov);
   out.mirrored = plugin.GetParam(kMirror)->Bool();
   out.smoothing = value(kSmoothing) / 100;
+  out.body = plugin.GetParam(kBodyOn)->Bool();
   out.pose = {value(kInstrumentX), value(kInstrumentY), value(kInstrumentDistance), value(kInstrumentSize),
               plugin.GetParam(kLeftHanded)->Bool()};
   return out;

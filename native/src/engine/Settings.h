@@ -3,6 +3,7 @@
 #include "BeatClock.h"
 #include "Hand.h"
 #include "Harmony.h"
+#include "Voices.h"
 
 namespace spacemin {
 
@@ -24,6 +25,15 @@ enum class LeadMode { Auto, Bend, Notes, Count };
 
 /** The controllers a volume or a gesture can be sent as. */
 enum class Controller { None, ModWheel, Breath, Volume, Expression, Resonance, Brightness, Reverb, Chorus, Pressure, Count };
+
+/** What the humming plays. */
+enum class HumRole { Both, Chords, Melody, Count };
+
+/** Whether a hummed phrase is moved to the key, or its notes pulled to the key where they are. */
+enum class HumKey { Move, Stay, Count };
+
+/** What a step does: a note of its own, the next chord (while chords play), or nothing. */
+enum class BodySteps { Note, Chord, Nothing, Count };
 
 /** Where a hand's MIDI goes: the plugin's two outputs, a port in the system for each hand, or nowhere. */
 enum class Port { First, Second, SystemLeft, SystemRight, Nowhere, Count };
@@ -65,16 +75,39 @@ struct Settings {
   double chordLevel = 50;
   ChordLead chordLead = ChordLead::Chord;
   HeightMoves heightMoves = HeightMoves::Lead;
+  /** Bent fingers of the pitch hand change single notes of the chord. */
+  bool fingerChords = true;
   bool fingerMelodies = true, riffs = true;
+  /** The fewest steps of the scale that riffs, fingers and the top of the chords move, 1..4. */
+  int gap = 2;
   double melodyLevel = 80;
   bool hostSync = true;
   double tempo = 80;
   int meter = 4;
   Timing chordTiming = Timing::Beat, melodyTiming = Timing::Half;
 
-  // MIDI. Channels count from 0. The pitch hand plays the theremin and the chords, the volume hand the melodies.
+  // Humming
+  HumRole humRole = HumRole::Both;
+  HumSnap humSnap = HumSnap::Scale;
+  /** Steps of the scale to a second voice; 0 for none. */
+  int humInterval = 0;
+  /** Up from the voice. */
+  int humOctave = 1;
+  double humLevel = 80;
+  /** How soft a voice is still heard. */
+  double humSensitivity = 50;
+  HumKey humKey = HumKey::Move;
+
+  // The whole body instead of the hands
+  double bodySensitivity = 50, bodyStill = 20;
+  BodySteps bodySteps = BodySteps::Note;
+  double stepLevel = 60;
+  bool bodyPosture = true, bodyTurn = true;
+
+  // MIDI. Channels count from 0. The pitch hand plays the theremin and the
+  // chords, the volume hand the melodies. The voice and the feet go along with the pitch hand.
   Port pitchPort = Port::Second, volumePort = Port::First;
-  int leadChannel = 1, chordChannel = 2, melodyChannel = 0;
+  int leadChannel = 1, chordChannel = 2, melodyChannel = 0, humChannel = 3, stepChannel = 4;
   LeadMode leadMode = LeadMode::Auto;
   int bendRange = 2;
   Controller volumeController = Controller::Expression;

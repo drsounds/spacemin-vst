@@ -64,14 +64,24 @@ std::string chordName(int degree, const Key& key, ChordFormat format);
  */
 int nextFitting(int degree, const Key& key, ChordFormat format, const double* note, const Few<int, 3>& recent);
 
-/** Highest note a chord can reach; melodies stay above it. */
-constexpr int kChordTop = 71;
+/** Whether the chord has this note, 0 = C .. 11 = B. */
+bool holdsPitch(int degree, const Key& key, ChordFormat format, int pitch);
+/** The most natural chord to go to among all that have this note of the scale. */
+int chordWith(int pitch, int degree, const Key& key, ChordFormat format, const Few<int, 3>& recent);
+/** How natural a move is, 0 for the most natural one; -1 for one that chords don't like to make. */
+int rankOfMove(int from, int to);
+
+/** The least distance in semitones for a step gap of 1 (any step), 2 (a third), 3 or 4. */
+int gapSemitones(int gap);
+
+/** Highest note a chord can reach before the hands change it. */
+constexpr int kChordTop = 74;
 
 /**
  * Notes for the chord: its root in the bass, and the inversion that moves least from the one
- * before, so chords flow into each other.
+ * before among those whose top note, the one that is heard, moves at least the step gap.
  */
-Chord voiceChord(const NoteSet& chord, const Chord& before);
+Chord voiceChord(const NoteSet& chord, const Chord& before, int gap = 1);
 
 /**
  * Moves one note of the chord to the nearest place above (`by` > 0) or below that is free for it:
@@ -79,7 +89,22 @@ Chord voiceChord(const NoteSet& chord, const Chord& before);
  */
 Chord moveNotes(Chord chord, int by);
 
-/** The scale note `step` steps above the chord's root, up where melodies are. */
-int melodyNote(int degree, int step, const Key& key);
+/** Fingers of the pitch hand, counted from the index finger. */
+using Fingers = Few<int, 4>;
+
+/**
+ * Lets fingers change single notes of the chord: the first finger has the lowest note over the
+ * bass, the next one the note above it, and so on. Each moves `by` places up (or down) to the
+ * nearest note of the scale that fits the rest and is the step gap away, or closer when none is, or
+ * stays when none fits.
+ */
+Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap = 1);
+
+/** The chord's notes as semitones above its root, 0..11 in order, each once. */
+using Shape = Few<int, 5>;
+Shape chordShape(const NoteSet& chord);
+
+/** The root for a melody over these notes of the chord: in the octave right above them. */
+int melodyRoot(int root, const Chord& chord);
 
 }  // namespace spacemin

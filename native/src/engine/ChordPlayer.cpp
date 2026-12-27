@@ -4,17 +4,6 @@ namespace spacemin {
 
 namespace {
 
-/**
- * What each finger plays, in scale steps above the chord's root. The first note is the finger's
- * own: root, third, fifth, octave.
- */
-constexpr int kRiffLength = 6;
-constexpr int kRiffs[4][kRiffLength] = {
-  {0, 2, 4, 7, 4, 2},
-  {2, 4, 2, 1, 0, 1},
-  {4, 5, 4, 2, 1, 0},
-  {7, 6, 4, 5, 4, 2},
-};
 /** Beats between the notes of a riff. */
 constexpr double kRiffNote = 0.5;
 
@@ -25,56 +14,102 @@ constexpr double kSilence = 0.05;
 constexpr double kSteady = 0.08;
 /** Away this many seconds, the progression starts over from its first chord, and so does the beat. */
 constexpr double kStartOver = 6;
+/** Chords ring on while the voice takes a breath this short. */
+constexpr double kBreath = 0.4;
+
+NoteSet scaleOf(const Key& key) {
+  NoteSet out{key.root, {}};
+  for (int step : chordScaleSteps(key.scale)) out.steps.push(step);
+  return out;
+}
 
 }  // namespace
 
 void ChordPlayer::frame(const Beat& time, const ChordInput& input, const ChordOptions& o) {
-  tick(time);
+  const HumInput& hum = input.hum;
+  if (hum.recording && !mRecording) silence();
+  mRecording = hum.recording;
+  tick(time, o.meter);
+  if (hum.singing) mHumAt = mTime;
   readPitchHand(input);
   readFinger(input.finger);
-  keepClock(time);
+  keepClock(time, input.song != nullptr);
+  const bool song = followSong(input, o);
 
+  // A gesture is a clearer wish than the voice.
+  const bool asked = mWaiting;
   if (mClock.opens(o.chordGrid)) changeChord(input, o);
-  playChord(o);
+  if (song) {
+    mDegree = input.song->chords[std::max(0, indexAt(input.song->chords, mSongBeat))].degree;
+    mSounding = true;
+    mWaiting = false;
+  } else if (hum.singing && hum.chords && !asked) {
+    followHum(hum, o);
+  }
   if (mClock.opens(o.melodyGrid)) changeMelody(input, o);
+  playChord(o);
   if (!mLive) mLead.playing = false;
   playMelody(o);
+
+  const NoteSet scale = scaleOf(o.key);
+  if (hum.on) mHumVoice.frame(hum, mClock.opens(o.melodyGrid), harmony(o), scale);
+  else mHumVoice.release();
+  if (song) mSongVoice.frame(*input.song, mSongBeat, hum, o.key, scale);
+  else mSongVoice.release();
+}
+
+NoteSet ChordPlayer::harmony(const ChordOptions& o) const {
+  NoteSet out = chordNotes(mDegree, o.key, o.format);
+  if (mMoved.empty()) return out;
+  out.steps.clear();
+  for (int n : mShape)
+    if (!out.steps.contains(mod(n - out.root, 12))) out.steps.push(mod(n - out.root, 12));
+  return out;
 }
 
 int ChordPlayer::nextDegree(const ChordOptions& o) const {
   const Degrees fixed = progressionDegrees(o.progression);
   if (!fixed.empty()) return fixed[(mAt + 1) % fixed.size()];
-  return nextFitting(mDegree, o.key, o.format, mLive ? &mHandNote : nullptr, mRecent);
+  return nextFitting(mDegree, o.key, o.format, mGuided ? &mHandNote : nullptr, mRecent);
 }
 
 void ChordPlayer::silence() {
   for (int n : mChord) mOut.noteOff(n, Voice::Chord);
   mChord.clear();
+  mMoved.clear();
+  mBends.clear();
   sing(-1, 0);
-  mHeard = mLive = mStruck = mSounding = false;
+  mLive = mStruck = mSounding = false;
   mWaiting = mHadHand = mShownHand = mShownGesture = mArmed = false;
   mShownFinger = mBent = mFinger = -1;
   mLead.playing = false;
+  mHumVoice.release();
+  mHumAt = -1e9;
+  mSongVoice.release();
+  mSong = 0;
   mClock.stop();
 }
 
-void ChordPlayer::tick(const Beat& time) {
+void ChordPlayer::tick(const Beat& time, int meter) {
   mTime += time.seconds;
-  // The riff goes on where it was when the song loops or is moved. Whole half beats keep it in time.
-  if (time.hostPlaying)
-    mRiffFrom += std::round(mClock.follow(time.position, time.seconds, time.tempo) / kRiffNote) * kRiffNote;
-  else mClock.tick(time.seconds, time.tempo);
+  if (!time.hostPlaying) return mClock.tick(time.seconds, time.tempo);
+  // Riffs and songs go on where they were when the host's song loops or is moved. Whole half beats,
+  // and whole bars, keep them in time.
+  const double jump = mClock.follow(time.position, time.seconds, time.tempo);
+  mRiffFrom += std::round(jump / kRiffNote) * kRiffNote;
+  mSongFrom += std::round(jump / meter) * meter;
 }
 
 void ChordPlayer::startOver() {
   mAt = mDegree = 0;
   mRecent.clear();
   mVoicing.clear();
-  mPlayed = mWaiting = false;
+  mVoiced = {};
+  mPlayed = mWaiting = mBegun = false;
 }
 
 void ChordPlayer::readPitchHand(const ChordInput& input) {
-  if (input.hand) {
+  if (input.hand || input.hum.singing) {
     if (mTime - mHandSeen > kStartOver) startOver();
     mHandSeen = mTime;
   }
@@ -92,8 +127,11 @@ void ChordPlayer::readPitchHand(const ChordInput& input) {
   const bool live = input.hand && input.reach > (mLive ? kSilence : kSound);
   if (live && !mLive) mStruck = true;
   mLive = live;
-  if (live) mPlayed = true;
-  mHandNote = input.note;
+  if (live) mPlayed = mBegun = true;
+  // The gesture goes to a chord that fits the voice, or else the hand.
+  const bool voice = input.hum.singing && input.hum.chords;
+  mGuided = voice || live;
+  mHandNote = voice ? input.hum.note : input.note;
 }
 
 void ChordPlayer::readFinger(int finger) {
@@ -102,43 +140,79 @@ void ChordPlayer::readFinger(int finger) {
 }
 
 /** The first note is the first beat, and the beat goes on through short breaks. */
-void ChordPlayer::keepClock(const Beat& time) {
-  if (mLive || mShownFinger >= 0) {
+void ChordPlayer::keepClock(const Beat& time, bool song) {
+  if (mLive || mShownFinger >= 0 || mHumAt == mTime || song) {
     mLastSeen = mTime;
     if (!mClock.running()) mClock.start();
-  } else if (mTime - mLastSeen > kStartOver && !time.hostPlaying) mClock.stop();
+  } else if (mTime - mLastSeen > kStartOver && !time.hostPlaying) {
+    mClock.stop();
+  }
+}
+
+/** Finds the place in the song. False while there is none or it waits for its bar. */
+bool ChordPlayer::followSong(const ChordInput& input, const ChordOptions& o) {
+  const uint32_t number = input.song ? input.songNumber : 0;
+  if (number != mSong) {
+    mSong = number;
+    mSongVoice.release();
+    mSongFrom = std::ceil((mClock.running() ? mClock.beat() - BeatClock::kSlack : 0) / o.meter) * o.meter;
+  }
+  if (!input.song) return false;
+  const double beat = mClock.beat() - mSongFrom + BeatClock::kSlack;
+  if (beat < 0) return false;
+  mSongBeat = std::fmod(beat, input.song->beats);
+  return true;
+}
+
+/**
+ * Lets the hummed note guide the chords, always on the grid. A chord stays while it holds the note;
+ * a fixed progression then goes on to its next chord, never past it.
+ */
+void ChordPlayer::followHum(const HumInput& hum, const ChordOptions& o) {
+  // Without a grid it is still on the beat, or a sliding voice would run through chord after chord.
+  if (!mClock.opens(o.chordGrid > 0 ? o.chordGrid : 1)) return;
+  // A progression begins with its first chord, whatever the first note is.
+  const bool first = !mBegun;
+  mBegun = true;
+  const int pitch = mod(nearestNote(hum.note, scaleOf(o.key)), 12);
+  if (holdsPitch(mDegree, o.key, o.format, pitch)) return;
+  if (progressionDegrees(o.progression).empty()) goTo(chordWith(pitch, mDegree, o.key, o.format, mRecent));
+  else if (!first) goTo(nextDegree(o));
+}
+
+void ChordPlayer::goTo(int degree) {
+  if (mRecent.size() == 3) mRecent.remove(2);
+  mRecent.insert(0, mDegree);
+  mDegree = degree;
+  mAt++;
 }
 
 void ChordPlayer::changeChord(const ChordInput& input, const ChordOptions& o) {
   if (mWaiting) {
-    const int to = nextDegree(o);
-    if (mRecent.size() == 3) mRecent.remove(2);
-    mRecent.insert(0, mDegree);
-    mDegree = to;
-    mAt++;
+    goTo(nextDegree(o));
     mWaiting = false;
   }
   // A touch between two lines is heard on the next one, also when it is over by then.
-  mSounding = mLive || mStruck;
+  mSounding = mLive || mStruck || (input.hum.chords && mTime - mHumAt < kBreath);
   mStruck = false;
   if (mLive) mChordShift = input.chordShift;
 }
 
 void ChordPlayer::playChord(const ChordOptions& o) {
   const Degrees fixed = progressionDegrees(o.progression);
-  if (!fixed.empty()) mDegree = fixed[mAt % fixed.size()];
+  if (!fixed.empty() && mSong == 0) mDegree = fixed[mAt % fixed.size()];
   const NoteSet wanted = chordNotes(mDegree, o.key, o.format);
-  const bool heard = mSounding && o.chordLevel > 0;
-  const bool same = wanted.root == mVoiced.root && wanted.steps == mVoiced.steps && mChordShift == mVoicedShift;
-  if (heard == mHeard && (!heard || same)) return;
-  mHeard = heard;
-  Chord next;
-  if (heard) {
+  // Another inversion only comes with another chord.
+  if (wanted.root != mVoiced.root || wanted.steps != mVoiced.steps) {
+    mVoicing = voiceChord(wanted, mVoicing, o.gap);
     mVoiced = wanted;
-    mVoicedShift = mChordShift;
-    mVoicing = voiceChord(wanted, mVoicing);
-    next = moveNotes(mVoicing, mChordShift);
   }
+  mPlain = moveNotes(mVoicing, mChordShift);
+  mShape = bendNotes(mPlain, mSounding ? mBends : Fingers{}, mBendBy, o.key, o.gap);
+  mMoved.clear();
+  for (int i = 0; i < mPlain.size(); i++)
+    if (mPlain[i] != mShape[i]) mMoved.push({mPlain[i], mShape[i]});
+  const Chord next = mSounding && o.chordLevel > 0 ? mShape : Chord{};
   // Notes the chords share keep sounding.
   for (int n : mChord)
     if (!next.contains(n)) mOut.noteOff(n, Voice::Chord);
@@ -148,13 +222,18 @@ void ChordPlayer::playChord(const ChordOptions& o) {
 }
 
 void ChordPlayer::changeMelody(const ChordInput& input, const ChordOptions& o) {
-  if (mLive) mLead = {true, input.note, input.noteShift};
+  if (mLive) {
+    mLead = {true, input.note, input.noteShift};
+    mBends = input.bends;
+    mBendBy = input.bendBy;
+  }
   const int finger = mShownFinger >= 0 ? mShownFinger : mBent;
   if (finger != mFinger || mBent >= 0) {
-    mFinger = finger;
+    // Another finger goes on with its own riff from here; after a rest it starts from the top. On a
+    // grid the riff keeps to it, however late the frame came.
     const double beat = mClock.running() ? mClock.beat() : 0;
-    // On a grid the riff keeps to it, however late the frame came.
-    mRiffFrom = o.melodyGrid > 0 ? BeatClock::line(beat, kRiffNote) * kRiffNote : beat;
+    if (mFinger < 0) mRiffFrom = o.melodyGrid > 0 ? BeatClock::line(beat, kRiffNote) * kRiffNote : beat;
+    mFinger = finger;
     // The same note again has to be let go first to be heard.
     sing(-1, 0);
   }
@@ -163,9 +242,15 @@ void ChordPlayer::changeMelody(const ChordInput& input, const ChordOptions& o) {
 
 void ChordPlayer::playMelody(const ChordOptions& o) {
   if (mFinger < 0) return sing(-1, 0);
-  const double beats = (mClock.running() ? mClock.beat() : 0) - mRiffFrom;
-  const int step = o.riffs ? std::max(0, static_cast<int>(BeatClock::line(beats, kRiffNote))) : 0;
-  sing(melodyNote(mDegree, kRiffs[mFinger][step % kRiffLength], o.key), o.melodyLevel);
+  const NoteSet chord = harmony(o);
+  const Shape shape = chordShape(chord);
+  int above = fingerNote(mFinger, shape);
+  if (o.riffs) {
+    const double beats = (mClock.running() ? mClock.beat() : 0) - mRiffFrom;
+    const int step = std::max(0, static_cast<int>(BeatClock::line(beats, kRiffNote)));
+    above = riffNotes(static_cast<Riff>(mFinger), shape, o.gap)[step % kRiffLength];
+  }
+  sing(melodyRoot(chord.root, mPlain) + above, o.melodyLevel);
 }
 
 void ChordPlayer::sing(int note, double level) {

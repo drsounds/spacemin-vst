@@ -45,6 +45,14 @@ inline void fillBands(IGraphics& g, const IRECT& bounds, std::initializer_list<B
   }
 }
 
+/** Sets a parameter as if its own control had been used. */
+inline void setParam(iplug::IEditorDelegate& plugin, int param, double normalized) {
+  plugin.BeginInformHostOfParamChangeFromUI(param);
+  plugin.SendParameterValueFromUI(param, normalized);
+  plugin.EndInformHostOfParamChangeFromUI(param);
+  plugin.SendCurrentParamValuesFromDelegate();
+}
+
 /** For the plain Latin letters of labels. */
 inline std::string capitals(const char* text) {
   std::string out(text);

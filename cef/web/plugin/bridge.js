@@ -5,7 +5,7 @@
 // /plugin/state.js, which the native window makes up, has set window.spaceminState to what the
 // project holds: {} for a new instance.
 (() => {
-  const OWN = ["thereminen:settings:v1", "thereminen:apps:disabled"];
+  const OWN = ["thereminen:settings:v1", "thereminen:apps:disabled", "thereminen:hum-song:v1"];
   const own = window.spaceminState ?? {};
   const { getItem, setItem, removeItem } = Storage.prototype;
   const isOwn = (storage, key) => storage === window.localStorage && OWN.includes(key);

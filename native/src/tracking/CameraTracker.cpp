@@ -4,6 +4,7 @@
 #include <chrono>
 
 #include "HandTracker.h"
+#include "PoseTracker.h"
 
 namespace spacemin {
 
@@ -11,6 +12,8 @@ namespace {
 
 /** Keeps playing through this many seconds of lost tracking (a blurred picture or two). */
 constexpr double kHold = 0.15;
+/** A body moves slower than a hand, and is kept a little longer. */
+constexpr double kHoldBody = 0.3;
 /** A camera that shows nothing for this long isn't going to. */
 constexpr double kPatience = 8;
 /** The picture shown to the player is at most about this wide. */
@@ -99,6 +102,7 @@ void CameraTracker::run() {
     {
       const std::lock_guard<std::mutex> lock(mSceneMutex);
       if (!mTouching) dropHands();
+      dropBody();
     }
     const std::lock_guard<std::mutex> lock(mMutex);
     if (mSession != session) continue;
@@ -117,7 +121,13 @@ void CameraTracker::watch(Camera& camera, uint64_t session) {
     if (read == Camera::Read::Gone || time - last > kPatience) return;
     if (read == Camera::Read::Waiting) continue;
     last = time;
-    show(mTracker->ready() ? mTracker->track(picture) : std::vector<Landmarks>{}, picture.width, picture.height, time);
+    if (followsBody()) {
+      BodyLandmarks body;
+      const bool found = mPoseTracker->track(picture, time, body);
+      showBody(found ? &body : nullptr, picture.width, picture.height, time);
+    } else {
+      show(mTracker->ready() ? mTracker->track(picture) : std::vector<Landmarks>{}, picture.width, picture.height, time);
+    }
     shrink(picture, shown);
     {
       const std::lock_guard<std::mutex> lock(mPictureMutex);
@@ -126,6 +136,46 @@ void CameraTracker::watch(Camera& camera, uint64_t session) {
     }
     const std::lock_guard<std::mutex> lock(mMutex);
     if (mSession == session) mState = State::On;
+  }
+}
+
+bool CameraTracker::followsBody() {
+  {
+    const std::lock_guard<std::mutex> lock(mSceneMutex);
+    if (!mOptions.body) {
+      if (mScene.body.on) dropBody();
+      return false;
+    }
+  }
+  if (!mPoseTracker) {
+    mPoseTracker = std::make_unique<PoseTracker>();
+    mBodyFailed = !mPoseTracker->ready();
+  }
+  return mPoseTracker->ready();
+}
+
+void CameraTracker::showBody(const BodyLandmarks* found, int width, int height, double time) {
+  const std::lock_guard<std::mutex> lock(mSceneMutex);
+  mWidth = width;
+  mHeight = height;
+  mScene.view = viewOf(width, height, mOptions.fov);
+  mScene.aspect = static_cast<double>(width) / height;
+  if (!mTouching) dropHands();
+  Body& body = mScene.body;
+  if (!body.on) {
+    mReader.reset();
+    body.on = true;
+  }
+  if (found && mReader.read(*found, mScene.aspect, time, body.reading)) {
+    mBodySeen = time;
+    body.seen = true;
+    body.legs = false;
+    // Knees and ankles.
+    for (int i : {25, 26, 27, 28}) body.legs |= found->image[i].seen > 0.4;
+    body.steps += body.reading.step;
+    mScene.figure = found->image;
+  } else if (time - mBodySeen > kHoldBody) {
+    body.seen = false;
   }
 }
 
@@ -177,6 +227,13 @@ void CameraTracker::dropHands() {
   mVolumeSmoother.reset();
   mLone.reset();
   mScene.hands = {};
+}
+
+void CameraTracker::dropBody() {
+  // The count of steps goes on, or the player would take the difference for a step.
+  const unsigned steps = mScene.body.steps;
+  mScene.body = {};
+  mScene.body.steps = steps;
 }
 
 void CameraTracker::setOptions(const Options& options) {

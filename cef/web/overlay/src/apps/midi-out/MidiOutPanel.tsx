@@ -53,6 +53,8 @@ export function MidiOutPanel() {
       <NumberRow {...row} k="midiLeadChannel" min={1} max={16} />
       <NumberRow {...row} k="midiChordChannel" min={1} max={16} />
       <NumberRow {...row} k="midiKeysChannel" min={1} max={16} />
+      <NumberRow {...row} k="midiHumChannel" min={1} max={16} />
+      <NumberRow {...row} k="midiStepChannel" min={1} max={16} />
       <Hint>{t("midiOut.gestures")}</Hint>
     </>
   );
