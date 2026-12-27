@@ -10,7 +10,18 @@ struct BuiltIn {
   size_t size;
 };
 
-enum class ModelFile { DetectorParam, DetectorBin, LandmarksParam, LandmarksBin };
+enum class ModelFile {
+  HandDetectorParam,
+  HandDetectorBin,
+  HandLandmarksParam,
+  HandLandmarksBin,
+  PoseDetectorParam,
+  PoseDetectorBin,
+  PoseLandmarksParam,
+  PoseLandmarksBin,
+  PitchParam,
+  PitchBin
+};
 BuiltIn modelFile(ModelFile file);
 
 }  // namespace spacemin

@@ -32,28 +32,38 @@ endif()
 # --- What doesn't need a plugin host: music, hands, the camera and MIDI ports ---
 
 add_library(spacemin-core STATIC
+  src/engine/Body.cpp
   src/engine/ChordPlayer.cpp
   src/engine/Engine.cpp
   src/engine/Hand.cpp
   src/engine/Harmony.cpp
   src/engine/MidiOut.cpp
   src/engine/Music.cpp
+  src/engine/Riffs.cpp
+  src/engine/Song.cpp
+  src/engine/Voices.cpp
+  src/hum/Compose.cpp
+  src/hum/Humming.cpp
+  src/hum/PitchTracker.cpp
+  src/hum/Transcriber.cpp
   src/midi/MidiDevices.cpp
   src/midi/SystemPort.cpp
   src/tracking/CameraTracker.cpp
   src/tracking/HandTracker.cpp
   src/tracking/Models.cpp
+  src/tracking/Network.cpp
+  src/tracking/PoseTracker.cpp
 )
 target_link_libraries(spacemin-core PUBLIC ncnn rtmidi)
 if(WIN32)
-  target_sources(spacemin-core PRIVATE src/tracking/CameraWindows.cpp)
+  target_sources(spacemin-core PRIVATE src/hum/MicrophoneWindows.cpp src/tracking/CameraWindows.cpp)
   target_compile_definitions(spacemin-core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(spacemin-core PUBLIC mf mfplat mfreadwrite mfuuid ole32 shell32 delayimp)
   target_link_options(spacemin-core INTERFACE /DELAYLOAD:mf.dll /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
   set(MODELS_RC resources/models.rc)
 else()
   find_package(Threads REQUIRED)
-  target_sources(spacemin-core PRIVATE src/tracking/CameraFilm.cpp)
+  target_sources(spacemin-core PRIVATE src/hum/MicrophoneFile.cpp src/tracking/CameraFilm.cpp)
   target_compile_definitions(spacemin-core PRIVATE SPACEMIN_MODELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/models")
   target_link_libraries(spacemin-core PUBLIC Threads::Threads)
 endif()
@@ -69,6 +79,14 @@ enable_testing()
 add_executable(engine-test tests/engine_test.cpp)
 target_link_libraries(engine-test PRIVATE spacemin-core)
 add_test(NAME engine COMMAND engine-test)
+
+add_executable(body-test tests/body_test.cpp)
+target_link_libraries(body-test PRIVATE spacemin-core)
+add_test(NAME body COMMAND body-test)
+
+add_executable(hum-test tests/hum_test.cpp ${MODELS_RC})
+target_link_libraries(hum-test PRIVATE spacemin-core)
+add_test(NAME hum COMMAND hum-test)
 
 add_executable(midi-test tests/midi_test.cpp)
 target_link_libraries(midi-test PRIVATE spacemin-core)

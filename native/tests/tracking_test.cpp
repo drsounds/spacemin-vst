@@ -4,6 +4,7 @@
 
 #include "../src/tracking/CameraTracker.h"
 #include "../src/tracking/HandTracker.h"
+#include "../src/tracking/PoseTracker.h"
 #include "test.h"
 
 #ifdef _WIN32
@@ -74,6 +75,36 @@ TEST("an empty picture has no hands", {
   std::fill(grey.pixels.begin(), grey.pixels.end(), uint8_t(128));
   HandTracker tracker;
   CHECK(tracker.track(grey).empty());
+})
+
+TEST("the pose model finds the body MediaPipe finds", {
+  const Picture photo = readPhoto("body.jpg");
+  CHECK(photo.width > 0);
+  PoseTracker tracker;
+  CHECK(tracker.ready());
+  if (!tracker.ready() || !photo.width) return;
+  // Nose, shoulders, wrists, hips and ankles.
+  constexpr int kPoints[] = {0, 11, 12, 15, 16, 23, 24, 27, 28};
+  constexpr double kExpected[][2] = {{0.465, 0.416}, {0.538, 0.473}, {0.453, 0.489}, {0.695, 0.473}, {0.297, 0.469},
+                                     {0.520, 0.711}, {0.463, 0.703}, {0.701, 0.934}, {0.352, 0.903}};
+  // From the second picture on it follows the body.
+  for (int i = 0; i < 5; i++) {
+    BodyLandmarks body;
+    CHECK(tracker.track(photo, i / 30.0, body));
+    for (int k = 0; k < 9; k++) {
+      CHECK_NEAR(body.image[kPoints[k]].at.x, kExpected[k][0], 0.03);
+      CHECK_NEAR(body.image[kPoints[k]].at.y, kExpected[k][1], 0.03);
+    }
+  }
+})
+
+TEST("an empty picture has no body", {
+  Picture grey;
+  grey.resize(640, 360);
+  std::fill(grey.pixels.begin(), grey.pixels.end(), uint8_t(128));
+  PoseTracker tracker;
+  BodyLandmarks body;
+  CHECK(!tracker.track(grey, 0, body));
 })
 
 TEST("the mouse plays until it lets go", {

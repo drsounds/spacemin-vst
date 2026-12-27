@@ -161,6 +161,9 @@ class FingerReader {
 public:
   /** The finger that plays, or -1. The latest one bent wins; a closed fist is a rest. */
   int read(const HandPoints& points);
+  /** How many fingers are bent, none in a closed fist, and which: 0 is the one bent the longest. */
+  int held() const { return mCount == kFingers ? 0 : mCount; }
+  int heldAt(int i) const { return mOrder[i]; }
   void reset();
 
 private:

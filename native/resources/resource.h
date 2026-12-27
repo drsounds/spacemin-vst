@@ -33,7 +33,13 @@
 #define ID_SHOW_BOUNDS                  40028
 #define ID_SCREENSHOT                   40029
 
-#define IDR_DETECTOR_PARAM              41000
-#define IDR_DETECTOR_BIN                41001
-#define IDR_LANDMARKS_PARAM             41002
-#define IDR_LANDMARKS_BIN               41003
+#define IDR_HAND_DETECTOR_PARAM         41000
+#define IDR_HAND_DETECTOR_BIN           41001
+#define IDR_HAND_LANDMARKS_PARAM        41002
+#define IDR_HAND_LANDMARKS_BIN          41003
+#define IDR_POSE_DETECTOR_PARAM         41004
+#define IDR_POSE_DETECTOR_BIN           41005
+#define IDR_POSE_LANDMARKS_PARAM        41006
+#define IDR_POSE_LANDMARKS_BIN          41007
+#define IDR_PITCH_PARAM                 41008
+#define IDR_PITCH_BIN                   41009

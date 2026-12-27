@@ -57,13 +57,13 @@ private:
   void controlOn(int line, Controller controller, int value);
   void bendOn(int line, int value);
 
-  static constexpr int kVoices = 3, kLines = 16 * static_cast<int>(Port::Count);
+  static constexpr int kVoices = static_cast<int>(Voice::Count), kLines = 16 * static_cast<int>(Port::Count);
   /** What a controller is at before anything moved it, and what it is put back to. */
   static int restingValue(Controller controller);
 
   MidiSink* mSink = nullptr;
   int mOffset = 0;
-  std::array<int, kVoices> mLines{0, 1, 2};
+  std::array<int, kVoices> mLines{0, 1, 2, 3, 3, 4};
   /** For each voice, the line a note is held on, or -1. */
   std::array<std::array<int8_t, 128>, kVoices> mHeld;
   std::array<std::array<uint8_t, 128>, kLines> mHolders{};

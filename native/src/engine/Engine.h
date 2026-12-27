@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "Body.h"
 #include "ChordPlayer.h"
 #include "Hand.h"
 #include "MidiOut.h"
@@ -19,6 +20,21 @@ struct Transport {
   int numerator = 4, denominator = 4;
 };
 
+/** What the players do in front of the plugin. */
+struct Performance {
+  Hands hands;
+  /** Plays while no hand does. */
+  Body body;
+  /** Whether humming can be heard, the hummed note if there is one, and whether a phrase is being taken down. */
+  struct Hum {
+    bool on = false, singing = false, recording = false;
+    double note = 60;
+  } hum;
+  /** A song that plays, with a new number each time it starts; 0 for none. */
+  uint32_t songNumber = 0;
+  Song song;
+};
+
 /** What is being played right now, for the display. Written by the audio thread, read by any. */
 struct NowPlaying {
   std::atomic<bool> chords{false};
@@ -27,12 +43,18 @@ struct NowPlaying {
   std::atomic<bool> waiting{false};
   /** The beat of the bar, from 0; -1 while no time is kept. */
   std::atomic<int> beat{-1}, meter{4};
+  /** Beats a minute: the host's, or the plugin's own. */
+  std::atomic<float> tempo{80};
   /** The lead's note with its fraction, and loudness 0..1. */
   std::atomic<float> note{60}, gain{0};
   std::atomic<bool> sounding{false};
   /** The step of the rod the pitch hand is level with; kNoHeight when height does nothing. */
   static constexpr int kNoHeight = 99;
   std::atomic<int> height{kNoHeight};
+  /** The finger whose riff plays, or -1. */
+  std::atomic<int> riff{-1};
+  /** Notes of the chord that fingers have moved, a byte for each: from * 16 + to, 0 = C. */
+  std::atomic<uint32_t> moves{0};
 };
 
 /**
@@ -41,7 +63,7 @@ struct NowPlaying {
  */
 class Engine {
 public:
-  void process(int frames, double sampleRate, const Hands& hands, const InstrumentPose& pose, const Settings& s,
+  void process(int frames, double sampleRate, const Performance& performance, const InstrumentPose& pose, const Settings& s,
                const Transport& transport, MidiSink& sink);
 
   /** Lets go of everything at the start of the next block. */
@@ -63,26 +85,37 @@ private:
     double note = 60;
     /** What the volume hand asks for, and how much of it the pitch hand lets sound, 0..1. */
     double volume = 1, reach = 0;
+    /** 0..1 how much a body has turned away. */
+    double muffled = 0;
   };
 
-  void step(const Beat& time, const Hands& hands, const InstrumentPose& pose, const Settings& s, int meter);
-  Reading readTheremin(const Hands& hands, const InstrumentPose& pose, const Settings& s, bool fullVolume);
-  void playChords(const Beat& time, const Hands& hands, const InstrumentPose& pose, const Settings& s,
+  void step(const Beat& time, const Performance& performance, const InstrumentPose& pose, const Settings& s, int meter);
+  Reading readTheremin(double seconds, const Performance& performance, const InstrumentPose& pose, const Settings& s);
+  void playChords(const Beat& time, const Performance& performance, const InstrumentPose& pose, const Settings& s,
                   const Reading& reading, const ChordOptions& options);
-  void playLead(double seconds, const Reading& reading, const Settings& s);
+  struct LeadRules;
+  LeadRules leadRules(const Settings& s, const ChordOptions& options) const;
+  void playLead(double seconds, const Reading& reading, const Settings& s, const LeadRules& rules);
+  void playSteps(const Body& body, const Settings& s, const NoteSet& notes);
+  void liftFoot();
   void setLeadNote(int note, double level);
-  void sendControllers(double seconds, const Hands& hands, const Reading& reading, const Settings& s);
+  void sendControllers(double seconds, const Performance& performance, const Reading& reading, const Settings& s);
   void letGo();
 
   MidiOut mOut;
   ChordPlayer mChords{mOut};
-  FingerReader mFingers;
+  FingerReader mFingers, mChordFingers;
+  BodyVoice mBody;
   NowPlaying mNow;
   std::atomic<bool> mRelease{false}, mNextChord{false};
 
   bool mGesture = false;
   int mHeight = 0;
   double mHeldVolume = 1;
+  /** The steps counted so far, and the note of the foot that is down, or -1. */
+  unsigned mSteps = 0;
+  int mFoot = -1;
+  bool mMuffled = false;
 
   /** The lead: pitch with glide, loudness, the note held (-1 for none) and what its pull began at. */
   double mPitch = 60, mGain = 0;

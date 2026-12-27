@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 #include "BeatClock.h"
-#include "Harmony.h"
+#include "Riffs.h"
+#include "Voices.h"
 
 namespace spacemin {
 
@@ -11,6 +14,10 @@ struct ChordOptions {
   Progression progression = Progression::Fitting;
   /** A held finger goes on with its riff; otherwise it holds its note. */
   bool riffs = true;
+  /** The fewest steps of the scale between notes in a row, 1..4: see gapSemitones. */
+  int gap = 1;
+  /** Beats in a bar. */
+  int meter = 4;
   /** Beats between the moments where the chord can change; 0 = at any time. */
   double chordGrid = 1;
   /** The same for the melody and for the note of the pitch hand. */
@@ -30,8 +37,16 @@ struct ChordInput {
   double note = 60;
   /** How many notes up or down the height of the pitch hand asks for, for the lead and the chord. */
   int noteShift = 0, chordShift = 0;
+  /** Bent fingers of the pitch hand: each moves its own note of the chord (see bendNotes). */
+  Fingers bends;
+  /** How far, and which way. */
+  int bendBy = 1;
   /** Finger of the melody hand that plays, or -1. */
   int finger = -1;
+  HumInput hum;
+  /** A song to play with the humming's voice, or null; a new one, with another number, begins on the next bar. */
+  const Song* song = nullptr;
+  uint32_t songNumber = 0;
 };
 
 /** Where time comes from in this frame. */
@@ -43,22 +58,13 @@ struct Beat {
   double position = 0;
 };
 
-enum class Voice { Lead, Chord, Melody };
-
-class NoteOutput {
-public:
-  virtual ~NoteOutput() = default;
-  virtual void noteOn(int note, double level, Voice voice) = 0;
-  virtual void noteOff(int note, Voice voice) = 0;
-};
-
 /**
  * Plays chords with one hand and melodies that fit them with the other, in time: what the hands do
- * between two lines of the grid takes effect on the next one.
+ * between two lines of the grid takes effect on the next one. A humming voice or a song can join in.
  */
 class ChordPlayer {
 public:
-  explicit ChordPlayer(NoteOutput& out) : mOut(out) {}
+  explicit ChordPlayer(NoteOutput& out) : mOut(out), mHumVoice(out), mSongVoice(out) {}
 
   void frame(const Beat& time, const ChordInput& input, const ChordOptions& o);
 
@@ -73,6 +79,16 @@ public:
   /** The next chord is asked for and waits for its time. */
   bool waiting() const { return mWaiting; }
   const BeatClock& clock() const { return mClock; }
+  /** The chord that sounds, with what the fingers have changed, for others to play along with. */
+  NoteSet harmony(const ChordOptions& o) const;
+  /** A note that a finger has moved. */
+  struct Move {
+    int from = 0, to = 0;
+  };
+  using Moves = Few<Move, 4>;
+  const Moves& moves() const { return mMoved; }
+  /** The finger whose riff or note plays, or -1. */
+  int finger() const { return mFinger; }
 
   /** The pitch hand as it was on the last line of the grid; `playing` is false while it isn't. */
   struct Lead {
@@ -83,11 +99,14 @@ public:
   const Lead& lead() const { return mLead; }
 
 private:
-  void tick(const Beat& time);
+  void tick(const Beat& time, int meter);
   void readPitchHand(const ChordInput& input);
   void readFinger(int finger);
-  void keepClock(const Beat& time);
+  void keepClock(const Beat& time, bool song);
   void startOver();
+  bool followSong(const ChordInput& input, const ChordOptions& o);
+  void followHum(const HumInput& hum, const ChordOptions& o);
+  void goTo(int degree);
   void changeChord(const ChordInput& input, const ChordOptions& o);
   void playChord(const ChordOptions& o);
   void changeMelody(const ChordInput& input, const ChordOptions& o);
@@ -103,12 +122,14 @@ private:
   int mAt = 0;
   Few<int, 3> mRecent;
 
-  Chord mChord, mVoicing;
+  /** What sounds; the chord as the hands have made it, and without what single fingers do. */
+  Chord mChord, mShape, mPlain, mVoicing;
   /** What the voicing was made for. */
   NoteSet mVoiced;
-  int mVoicedShift = 0;
-  bool mHeard = false;
   int mChordShift = 0;
+  Fingers mBends;
+  int mBendBy = 1;
+  Moves mMoved;
   /** Whether the pitch hand plays now, whether it began since the last line, and what is heard. */
   bool mLive = false, mStruck = false, mSounding = false, mPlayed = false;
 
@@ -125,7 +146,19 @@ private:
   /** The gesture must be let go before it counts again. */
   bool mArmed = false;
   double mHandSeen = 0, mLastSeen = 0;
+  /** The note the next chord is to fit. */
   double mHandNote = 60;
+  bool mGuided = false;
+
+  HumVoice mHumVoice;
+  double mHumAt = -1e9;
+  bool mRecording = false;
+  /** Whether a hand or a voice has played the first chord since the progression started over. */
+  bool mBegun = false;
+  SongVoice mSongVoice;
+  uint32_t mSong = 0;
+  /** The beat the song began on, and where in it it is. */
+  double mSongFrom = 0, mSongBeat = 0;
 };
 
 }  // namespace spacemin

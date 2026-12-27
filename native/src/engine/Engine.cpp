@@ -20,18 +20,24 @@ constexpr double kRest = 2;
 
 double follow(double seconds, double tau) { return tau <= 0 ? 1 : 1 - std::exp(-seconds / tau); }
 
+/** Brightness of a body that faces the camera, and how much of it goes when it has turned its back. */
+constexpr double kBright = 64 / 127.0;
+constexpr double kMuffle = 0.65;
+
+}  // namespace
+
 /** Which notes the lead is pulled to, how hard, and whether it steps between them. */
-struct LeadRules {
+struct Engine::LeadRules {
   NoteSet notes;
   double pull;
   bool stepped;
 };
 
-LeadRules leadRules(const Settings& s, int degree) {
+Engine::LeadRules Engine::leadRules(const Settings& s, const ChordOptions& options) const {
   LeadRules rules{scaleNotes(s.tuningScale, s.tuningRoot), s.tuningCorrection / 100, false};
   if (s.chordsOn && (s.chordLead == ChordLead::Chord || s.chordLead == ChordLead::Scale)) {
     rules.pull = std::max(rules.pull, kChordPull);
-    if (s.chordLead == ChordLead::Chord) rules.notes = chordNotes(degree, s.key, s.chordFormat);
+    if (s.chordLead == ChordLead::Chord) rules.notes = mChords.harmony(options);
     else {
       rules.notes = {s.key.root, {}};
       for (int step : chordScaleSteps(s.key.scale)) rules.notes.steps.push(step);
@@ -41,15 +47,16 @@ LeadRules leadRules(const Settings& s, int degree) {
   return rules;
 }
 
-}  // namespace
-
-void Engine::process(int frames, double sampleRate, const Hands& hands, const InstrumentPose& pose, const Settings& s,
+void Engine::process(int frames, double sampleRate, const Performance& performance, const InstrumentPose& pose, const Settings& s,
                      const Transport& transport, MidiSink& sink) {
   mOut.at(sink, 0);
   if (mRelease.exchange(false)) letGo();
   bool moved = mOut.route(Voice::Lead, s.pitchPort, s.leadChannel);
   moved |= mOut.route(Voice::Chord, s.pitchPort, s.chordChannel);
   moved |= mOut.route(Voice::Melody, s.volumePort, s.melodyChannel);
+  moved |= mOut.route(Voice::Hum, s.pitchPort, s.humChannel);
+  moved |= mOut.route(Voice::Song, s.pitchPort, s.humChannel);
+  moved |= mOut.route(Voice::Step, s.pitchPort, s.stepChannel);
   // Nothing is left sounding, bent or turned down where nobody plays any more.
   if (moved) letGo();
 
@@ -73,7 +80,7 @@ void Engine::process(int frames, double sampleRate, const Hands& hands, const In
   for (int at = 0, length; at < frames; at += length) {
     mOut.at(sink, at);
     time.position = start + at * beatsPerSample;
-    step(time, hands, pose, s, meter);
+    step(time, performance, pose, s, meter);
     length = std::min(longest, frames - at);
     // All grids have their lines on half beats: the next one begins a step of its own.
     if (const BeatClock& clock = mChords.clock(); clock.running() && s.chordsOn) {
@@ -86,29 +93,35 @@ void Engine::process(int frames, double sampleRate, const Hands& hands, const In
   mCarried = time.seconds;
 }
 
-void Engine::step(const Beat& time, const Hands& hands, const InstrumentPose& pose, const Settings& s, int meter) {
-  const Reading reading = readTheremin(hands, pose, s, s.chordsOn && s.fingerMelodies);
+void Engine::step(const Beat& time, const Performance& performance, const InstrumentPose& pose, const Settings& s,
+                  int meter) {
+  const Reading reading = readTheremin(time.seconds, performance, pose, s);
 
   ChordOptions options;
   options.key = s.key;
   options.format = s.chordFormat;
   options.progression = s.progression;
   options.riffs = s.riffs;
+  options.gap = s.gap;
+  options.meter = meter;
   options.chordGrid = gridOf(s.chordTiming, meter);
   options.melodyGrid = gridOf(s.melodyTiming, meter);
   options.chordLevel = s.chordLevel / 100;
   options.melodyLevel = s.melodyLevel / 100;
   if (mNextChord.exchange(false) && s.chordsOn) mChords.advance();
-  if (s.chordsOn) playChords(time, hands, pose, s, reading, options);
+  if (s.chordsOn) playChords(time, performance, pose, s, reading, options);
   else if (mNow.chords) {
     mChords.silence();
     mFingers.reset();
+    mChordFingers.reset();
     mGesture = false;
     mHeight = 0;
   }
 
-  playLead(time.seconds, reading, s);
-  sendControllers(time.seconds, hands, reading, s);
+  const LeadRules rules = leadRules(s, options);
+  playLead(time.seconds, reading, s, rules);
+  playSteps(performance.body, s, rules.notes);
+  sendControllers(time.seconds, performance, reading, s);
 
   mNow.chords = s.chordsOn;
   mNow.degree = mChords.degree();
@@ -117,13 +130,21 @@ void Engine::step(const Beat& time, const Hands& hands, const InstrumentPose& po
   const bool timed = s.chordsOn && mChords.clock().running() && options.chordGrid + options.melodyGrid > 0;
   mNow.beat = timed ? mod(static_cast<int>(BeatClock::line(mChords.clock().beat(), 1)), meter) : -1;
   mNow.meter = meter;
-  mNow.height = s.chordsOn && s.heightMoves != HeightMoves::Nothing ? mHeight : NowPlaying::kNoHeight;
+  mNow.tempo = static_cast<float>(time.tempo);
+  mNow.height = s.chordsOn && (s.heightMoves != HeightMoves::Nothing || s.fingerChords) ? mHeight : NowPlaying::kNoHeight;
+  mNow.riff = s.chordsOn && s.riffs ? mChords.finger() : -1;
+  uint32_t moves = 0;
+  if (s.chordsOn)
+    for (const auto& [from, to] : mChords.moves()) moves = moves << 8 | static_cast<uint32_t>(from % 12 * 16 + to % 12);
+  mNow.moves = moves;
 }
 
-Engine::Reading Engine::readTheremin(const Hands& hands, const InstrumentPose& pose, const Settings& s, bool fullVolume) {
+Engine::Reading Engine::readTheremin(double seconds, const Performance& performance, const InstrumentPose& pose,
+                                     const Settings& s) {
+  const Hands& hands = performance.hands;
   const double depth = s.depthInfluence / 100;
   double volume = 1;
-  if (!fullVolume) {
+  if (!s.chordsOn || !s.fingerMelodies) {
     if (hands.volume.present)
       volume = mHeldVolume = readVolume(volumeDistance(palmPoint(hands.volume.points), pose, depth), s.volumeReach / 100);
     else if (s.noVolumeHand == NoVolumeHand::Hold) volume = mHeldVolume;
@@ -138,31 +159,69 @@ Engine::Reading Engine::readTheremin(const Hands& hands, const InstrumentPose& p
     reading.note = pitch.note;
     if (!s.pinchToPlay || hands.pitch.pinch > 0.75) reading.reach = volume * pitch.presence;
   }
+  if (performance.body.on) {
+    const BodyVoice::Lead& body = mBody.lead(
+      performance.body, seconds, {s.bodySensitivity / 100, s.bodyStill / 100, s.bodyTurn, s.bodyPosture});
+    // A hand on the instrument is a clearer wish.
+    if (!reading.hand) {
+      reading.note = s.tuningLow + body.height * (s.tuningHigh - s.tuningLow) + body.shift;
+      reading.volume = reading.reach = body.volume;
+      reading.muffled = body.muffled;
+    }
+  }
   return reading;
 }
 
-void Engine::playChords(const Beat& time, const Hands& hands, const InstrumentPose& pose, const Settings& s,
+void Engine::playChords(const Beat& time, const Performance& performance, const InstrumentPose& pose, const Settings& s,
                         const Reading& reading, const ChordOptions& options) {
+  const Hands& hands = performance.hands;
   const Hand& hand = hands.pitch;
   mGesture = hand.present && makesGesture(hand, s.chordGesture, mGesture);
-  mHeight = hand.present && s.heightMoves != HeightMoves::Nothing
-              ? stepAtHeight(pitchPoint(hand.points), pose, mHeight)
-              : 0;
+  mHeight = hand.present ? stepAtHeight(pitchPoint(hand.points), pose, mHeight) : 0;
   ChordInput input;
-  input.hand = hand.present;
+  // A whole body plays chords too, without hands to make a gesture with.
+  input.hand = hand.present || performance.body.on;
   input.gesture = mGesture;
   input.touch = hand.touch;
   input.reach = reading.reach;
   input.note = reading.note;
   if (s.heightMoves == HeightMoves::Lead) input.noteShift = mHeight;
   if (s.heightMoves == HeightMoves::Chord) input.chordShift = mHeight;
+  // The mouse has no other fingers to bend.
+  if (s.fingerChords && hand.present && !hand.touch) {
+    mChordFingers.read(hand.points);
+    // Pinching bends the index finger too, and that isn't meant for its note.
+    const bool pinching = s.chordGesture == ChordGesture::Pinch && hand.pinch > 0.5;
+    for (int i = 0; i < mChordFingers.held(); i++)
+      if (const int finger = mChordFingers.heldAt(i); !pinching || finger != 0) input.bends.push(finger);
+    // Down in the lower half of the rod, up in the rest.
+    input.bendBy = mHeight ? mHeight : 1;
+  } else {
+    mChordFingers.reset();
+  }
   if (!s.fingerMelodies || !hands.volume.present) mFingers.reset();
   else if (hands.volume.touch) input.finger = touchedFinger(hands.volume.points, pose);
   else input.finger = mFingers.read(hands.volume.points);
+  const Performance::Hum& hum = performance.hum;
+  input.hum.on = hum.on;
+  input.hum.singing = hum.on && hum.singing;
+  input.hum.note = hum.note;
+  input.hum.recording = hum.on && hum.recording;
+  input.hum.chords = !hum.recording && s.humRole != HumRole::Melody;
+  input.hum.melody = !hum.recording && s.humRole != HumRole::Chords;
+  input.hum.snap = s.humSnap;
+  input.hum.interval = s.humInterval;
+  input.hum.octave = s.humOctave;
+  input.hum.level = s.humLevel / 100;
+  // A song needs no microphone.
+  if (performance.songNumber && !input.hum.recording) {
+    input.song = &performance.song;
+    input.songNumber = performance.songNumber;
+  }
   mChords.frame(time, input, options);
 }
 
-void Engine::playLead(double seconds, const Reading& reading, const Settings& s) {
+void Engine::playLead(double seconds, const Reading& reading, const Settings& s, const LeadRules& rules) {
   double target = reading.reach;
   double raw = reading.note;
   int shift = 0;
@@ -184,7 +243,6 @@ void Engine::playLead(double seconds, const Reading& reading, const Settings& s)
     // The volume is there before the note is.
     if (!held) mOut.control(s.volumeController, mGain, Voice::Lead);
     const double level = s.leadLevel / 100 * (s.volumeController == Controller::None ? reading.volume : 1);
-    const LeadRules rules = leadRules(s, mChords.degree());
     int nearest = nearestNote(raw, rules.notes);
     if (rules.stepped) {
       const bool stillThere = mAnchored && nearestNote(mAnchor, rules.notes) == mAnchor;
@@ -225,13 +283,34 @@ void Engine::setLeadNote(int note, double level) {
   mLeadNote = note;
 }
 
-void Engine::sendControllers(double seconds, const Hands& hands, const Reading& reading, const Settings& s) {
+void Engine::playSteps(const Body& body, const Settings& s, const NoteSet& notes) {
+  if (mFoot >= 0 && (!body.on || mBody.lifts())) liftFoot();
+  if (body.steps == mSteps) return;
+  mSteps = body.steps;
+  if (!body.on || s.bodySteps == BodySteps::Nothing) return;
+  if (s.bodySteps == BodySteps::Chord && s.chordsOn) return mChords.advance();
+  if (s.stepLevel <= 0) return;
+  liftFoot();
+  mFoot = mBody.step(notes);
+  mOut.noteOn(mFoot, s.stepLevel / 100, Voice::Step);
+}
+
+void Engine::liftFoot() {
+  if (mFoot >= 0) mOut.noteOff(mFoot, Voice::Step);
+  mFoot = -1;
+}
+
+void Engine::sendControllers(double seconds, const Performance& performance, const Reading& reading, const Settings& s) {
+  const Hands& hands = performance.hands;
   if (s.volumeController != mVolumeController) {
     mOut.restControllers();
     mVolumeController = s.volumeController;
   }
-  mWithoutHands = hands.pitch.present || hands.volume.present ? 0 : mWithoutHands + seconds;
-  if (mWithoutHands > kRest) return mOut.restControllers();
+  mWithoutHands = hands.pitch.present || hands.volume.present || reading.reach > 0 ? 0 : mWithoutHands + seconds;
+  if (mWithoutHands > kRest) {
+    mMuffled = false;
+    return mOut.restControllers();
+  }
 
   mSinceControllers += seconds;
   if (mSinceControllers < kControllerStep) return;
@@ -246,7 +325,12 @@ void Engine::sendControllers(double seconds, const Hands& hands, const Reading& 
   Values& other = mOut.sameRoute(Voice::Lead, Voice::Melody) ? pitchHand : volumeHand;
   // The volume hand steers its own port too, so it can turn up something else. Not while its fingers
   // play: they would be turned down with it.
-  if (!(s.chordsOn && s.fingerMelodies)) set(other, s.volumeController, reading.volume);
+  const bool bodyPlays = performance.body.on && !hands.pitch.present;
+  if (!(s.chordsOn && s.fingerMelodies) && !(bodyPlays && !hands.volume.present)) set(other, s.volumeController, reading.volume);
+  // A body that turns away sounds darker, and is bright again once hands play instead.
+  if (s.bodyTurn && bodyPlays) mMuffled = true;
+  if (mMuffled) set(pitchHand, Controller::Brightness, kBright * (1 - kMuffle * reading.muffled));
+  if (!bodyPlays) mMuffled = false;
   set(pitchHand, s.tiltPitch, hands.pitch.present ? tiltOf(hands.pitch.points) * amount : 0);
   set(pitchHand, s.pinchPitch, hands.pitch.pinch * amount);
   set(other, s.pinchVolume, hands.volume.pinch * amount);
@@ -261,11 +345,15 @@ void Engine::sendControllers(double seconds, const Hands& hands, const Reading& 
 void Engine::letGo() {
   mChords.silence();
   mFingers.reset();
+  mChordFingers.reset();
+  mFoot = -1;
   mOut.releaseNotes();
   mOut.restControllers();
   mLeadNote = -1;
   mAnchored = false;
   mGain = 0;
+  mBody = {};
+  mMuffled = false;
   mWithoutHands = kRest;
 }
 

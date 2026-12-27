@@ -11,7 +11,10 @@
 namespace spacemin {
 
 BuiltIn modelFile(ModelFile file) {
-  static const int ids[] = {IDR_DETECTOR_PARAM, IDR_DETECTOR_BIN, IDR_LANDMARKS_PARAM, IDR_LANDMARKS_BIN};
+  static const int ids[] = {IDR_HAND_DETECTOR_PARAM,  IDR_HAND_DETECTOR_BIN,  IDR_HAND_LANDMARKS_PARAM,
+                            IDR_HAND_LANDMARKS_BIN,   IDR_POSE_DETECTOR_PARAM, IDR_POSE_DETECTOR_BIN,
+                            IDR_POSE_LANDMARKS_PARAM, IDR_POSE_LANDMARKS_BIN,  IDR_PITCH_PARAM,
+                            IDR_PITCH_BIN};
   // This binary, not the host that loaded it.
   HMODULE module = nullptr;
   GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -30,10 +33,16 @@ BuiltIn modelFile(ModelFile file) {
   extern "C" __attribute__((visibility("hidden"))) const unsigned char name[]; \
   extern "C" __attribute__((visibility("hidden"))) const unsigned char name##_end[];
 
-EMBED(spacemin_detector_param, "hand_detector.param")
-EMBED(spacemin_detector_bin, "hand_detector.bin")
-EMBED(spacemin_landmarks_param, "hand_landmarks.param")
-EMBED(spacemin_landmarks_bin, "hand_landmarks.bin")
+EMBED(spacemin_hand_detector_param, "hand_detector.param")
+EMBED(spacemin_hand_detector_bin, "hand_detector.bin")
+EMBED(spacemin_hand_landmarks_param, "hand_landmarks.param")
+EMBED(spacemin_hand_landmarks_bin, "hand_landmarks.bin")
+EMBED(spacemin_pose_detector_param, "pose_detector.param")
+EMBED(spacemin_pose_detector_bin, "pose_detector.bin")
+EMBED(spacemin_pose_landmarks_param, "pose_landmarks.param")
+EMBED(spacemin_pose_landmarks_bin, "pose_landmarks.bin")
+EMBED(spacemin_basic_pitch_param, "basic_pitch.param")
+EMBED(spacemin_basic_pitch_bin, "basic_pitch.bin")
 
 namespace spacemin {
 
@@ -42,11 +51,18 @@ BuiltIn modelFile(ModelFile file) {
     return BuiltIn{from, static_cast<size_t>(to - from)};
   };
   switch (file) {
-    case ModelFile::DetectorParam: return between(spacemin_detector_param, spacemin_detector_param_end);
-    case ModelFile::DetectorBin: return between(spacemin_detector_bin, spacemin_detector_bin_end);
-    case ModelFile::LandmarksParam: return between(spacemin_landmarks_param, spacemin_landmarks_param_end);
-    default: return between(spacemin_landmarks_bin, spacemin_landmarks_bin_end);
+    case ModelFile::HandDetectorParam: return between(spacemin_hand_detector_param, spacemin_hand_detector_param_end);
+    case ModelFile::HandDetectorBin: return between(spacemin_hand_detector_bin, spacemin_hand_detector_bin_end);
+    case ModelFile::HandLandmarksParam: return between(spacemin_hand_landmarks_param, spacemin_hand_landmarks_param_end);
+    case ModelFile::HandLandmarksBin: return between(spacemin_hand_landmarks_bin, spacemin_hand_landmarks_bin_end);
+    case ModelFile::PoseDetectorParam: return between(spacemin_pose_detector_param, spacemin_pose_detector_param_end);
+    case ModelFile::PoseDetectorBin: return between(spacemin_pose_detector_bin, spacemin_pose_detector_bin_end);
+    case ModelFile::PoseLandmarksParam: return between(spacemin_pose_landmarks_param, spacemin_pose_landmarks_param_end);
+    case ModelFile::PoseLandmarksBin: return between(spacemin_pose_landmarks_bin, spacemin_pose_landmarks_bin_end);
+    case ModelFile::PitchParam: return between(spacemin_basic_pitch_param, spacemin_basic_pitch_param_end);
+    case ModelFile::PitchBin: return between(spacemin_basic_pitch_bin, spacemin_basic_pitch_bin_end);
   }
+  return {nullptr, 0};
 }
 
 }  // namespace spacemin

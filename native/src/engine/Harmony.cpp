@@ -9,8 +9,8 @@ namespace {
 /** The bass takes the root in this octave, and the chord lies above it. */
 constexpr int kBassLow = 40;
 constexpr int kChordLow = 52;
-/** Lowest root of a melody: right above the chords. */
-constexpr int kMelodyLow = kChordTop + 1;
+/** A finger moves its note at most this many semitones more than it has to. */
+constexpr int kBendLimit = 4;
 
 /** Which steps of the scale, counted from the chord's own root, make up the chord. */
 Few<int, 4> formatSteps(ChordFormat format) {
@@ -30,6 +30,19 @@ Few<int, 4> formatSteps(ChordFormat format) {
 const Few<int, 5> kMoves[7] = {
   {3, 4, 5, 1, 2}, {4, 6, 3}, {5, 3, 1}, {4, 0, 1}, {0, 5, 3}, {3, 1, 4, 2}, {0, 2, 5},
 };
+
+/** The nearest note above (`way` 1) or below (-1), at least `least` away, that fits the others; or `note`. */
+int nearestFit(int note, const Chord& others, int way, const Key& key, int least) {
+  const auto& scale = chordScaleSteps(key.scale);
+  for (int d = least; d <= least + kBendLimit; d++) {
+    const int n = note + way * d;
+    // The same note twice is no change, and a semitone (or a ninth of one) under another rubs.
+    const bool fits = std::all_of(others.begin(), others.end(), [n](int o) { return std::abs(n - o) % 12 > 1; });
+    const bool inScale = std::find(scale.begin(), scale.end(), mod(n - key.root, 12)) != scale.end();
+    if (n > others[0] && inScale && fits) return n;
+  }
+  return note;
+}
 
 }  // namespace
 
@@ -109,7 +122,39 @@ int nextFitting(int degree, const Key& key, ChordFormat format, const double* no
   return best;
 }
 
-Chord voiceChord(const NoteSet& chord, const Chord& before) {
+bool holdsPitch(int degree, const Key& key, ChordFormat format, int pitch) {
+  const NoteSet chord = chordNotes(degree, key, format);
+  return std::any_of(chord.steps.begin(), chord.steps.end(),
+                     [&](int step) { return mod(chord.root + step - pitch, 12) == 0; });
+}
+
+int rankOfMove(int from, int to) {
+  const auto& moves = kMoves[from];
+  const auto found = std::find(moves.begin(), moves.end(), to);
+  return found == moves.end() ? -1 : static_cast<int>(found - moves.begin());
+}
+
+int chordWith(int pitch, int degree, const Key& key, ChordFormat format, const Few<int, 3>& recent) {
+  int best = degree;
+  double least = std::numeric_limits<double>::infinity();
+  for (int to = 0; to < 7; to++) {
+    if (!holdsPitch(to, key, format, pitch)) continue;
+    const int rank = rankOfMove(degree, to);
+    const double effort = (rank < 0 ? 6 : rank) + (recent.contains(to) ? 1.5 : 0);
+    if (effort < least) {
+      least = effort;
+      best = to;
+    }
+  }
+  return best;
+}
+
+int gapSemitones(int gap) {
+  constexpr int semitones[] = {0, 1, 3, 5, 7};
+  return semitones[std::clamp(gap, 0, 4)];
+}
+
+Chord voiceChord(const NoteSet& chord, const Chord& before, int gap) {
   Few<int, 4> pitches;
   for (int step : chord.steps) {
     const int pitch = mod(chord.root + step, 12);
@@ -133,6 +178,8 @@ Chord voiceChord(const NoteSet& chord, const Chord& before) {
       for (int f : from) nearest = std::min(nearest, std::abs(f - n));
       move += nearest;
     }
+    const int leap = before.size() > 1 ? std::abs(notes.back() - from.back()) : 128;
+    if (gap > 1 && leap < gapSemitones(gap)) move += 100 - leap;
     if (move < bestMove) {
       bestMove = move;
       best = notes;
@@ -152,9 +199,35 @@ Chord moveNotes(Chord chord, int by) {
   return chord;
 }
 
-int melodyNote(int degree, int step, const Key& key) {
-  const int base = kMelodyLow + mod(chordRoot(degree, key) - kMelodyLow, 12);
-  return base + stepSemitones(degree + step, key.scale) - stepSemitones(degree, key.scale);
+Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap) {
+  const int way = by > 0 ? 1 : -1;
+  for (int i = 1; i < chord.size(); i++) {
+    // With fewer notes than fingers, the last fingers share the top note.
+    const bool bent = std::any_of(fingers.begin(), fingers.end(),
+                                  [&](int f) { return std::min(1 + f, chord.size() - 1) == i; });
+    if (!bent) continue;
+    Chord others = chord;
+    others.remove(i);
+    for (int n = 0; n < std::abs(by); n++) {
+      const int from = chord[i];
+      chord[i] = nearestFit(from, others, way, key, n == 0 ? gapSemitones(gap) : 1);
+      if (chord[i] == from) chord[i] = nearestFit(from, others, way, key, 1);
+    }
+  }
+  return chord;
+}
+
+Shape chordShape(const NoteSet& chord) {
+  Shape out;
+  for (int step : chord.steps)
+    if (!out.contains(mod(step, 12))) out.push(mod(step, 12));
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+int melodyRoot(int root, const Chord& chord) {
+  const int low = chord[1] + 12;
+  return low + mod(root - low, 12);
 }
 
 }  // namespace spacemin

@@ -8,21 +8,28 @@
 #include <string>
 #include <thread>
 
+#include "../engine/Body.h"
 #include "../engine/Hand.h"
 #include "Camera.h"
 
 namespace spacemin {
 
 class HandTracker;
+class PoseTracker;
 
 /** What is in front of the camera. */
 struct Scene {
   Hands hands;
+  Body body;
+  /** Where the body's points are in the picture, 0..1 from its top left corner, for drawing it. */
+  BodyPoints figure;
+  /** The picture's width / height. */
+  double aspect = 16.0 / 9;
   View view;
 };
 
 /**
- * Watches for hands on a thread of its own, from the moment the camera is turned on. The mouse can
+ * Watches for hands, or for a whole body, on a thread of its own, from the moment the camera is turned on. The mouse can
  * stand in for a hand; it wins over the camera.
  */
 class CameraTracker {
@@ -36,6 +43,8 @@ public:
     /** 0 = as tracked .. 1 = very smooth, and slower. */
     double smoothing = 0.35;
     PoseSettings pose{0, -55, 50, 100, false};
+    /** The whole body plays instead of the hands. */
+    bool body = false;
   };
 
   CameraTracker();
@@ -49,6 +58,8 @@ public:
   CameraProblem problem() const { return mProblem; }
   /** The camera is on, but the hand model couldn't be loaded. */
   bool blind() const { return mBlind; }
+  /** The body is to play, but its model couldn't be loaded. The hands play instead. */
+  bool bodyFailed() const { return mBodyFailed; }
 
   void setOptions(const Options& options);
 
@@ -67,11 +78,17 @@ private:
   void watch(Camera& camera, uint64_t session);
   bool wanted(uint64_t session) const;
   void show(const std::vector<Landmarks>& found, int width, int height, double time);
+  void showBody(const BodyLandmarks* found, int width, int height, double time);
+  /** Whether the body is to play and can. */
+  bool followsBody();
   /** These need mSceneMutex. */
   void setHands(const std::vector<HandPoints>& placed, bool touch, double smoothing, double time);
   void dropHands();
+  void dropBody();
 
   std::unique_ptr<HandTracker> mTracker;
+  std::unique_ptr<PoseTracker> mPoseTracker;
+  BodyReader mReader;
   std::thread mThread;
 
   mutable std::mutex mMutex;
@@ -82,14 +99,14 @@ private:
   uint64_t mSession = 0;
   std::atomic<State> mState{State::Off};
   std::atomic<CameraProblem> mProblem{CameraProblem::None};
-  std::atomic<bool> mBlind{false};
+  std::atomic<bool> mBlind{false}, mBodyFailed{false};
 
   mutable std::mutex mSceneMutex;
   Options mOptions;
   Scene mScene;
   int mWidth = 1280, mHeight = 720;
   bool mTouching = false;
-  double mLastSeen = 0;
+  double mLastSeen = 0, mBodySeen = 0;
   /** The antenna a lone hand plays. */
   std::optional<Role> mLone;
   HandSmoother mPitchSmoother, mVolumeSmoother;
