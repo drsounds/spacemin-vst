@@ -170,15 +170,15 @@ void BodyReader::readHands(const BodyLandmarks& body, const Vec3& hips, double t
 void BodyReader::readPosture(const BodyLandmarks& body, double upright, double time, bool first) {
   const auto& [image, world] = body;
   // Without legs in the picture there is only the back to go by.
-  double thigh = 0;
+  // The straighter thigh counts: somebody who lifts one knee still stands on the other leg.
+  double thigh = -1;
   int thighs = 0;
   for (int n = 0; n < 2; n++) {
     if (!within(image[kHips[n]]) || !within(image[kKnees[n]])) continue;
     const Vec3 &hip = world[kHips[n]].at, &knee = world[kKnees[n]].at;
-    thigh += (knee.y - hip.y) / std::max(1e-9, distance(knee, hip));
+    thigh = std::max(thigh, (knee.y - hip.y) / std::max(1e-9, distance(knee, hip)));
     thighs++;
   }
-  if (thighs) thigh /= thighs;
   // What it is now is left a little late, so it doesn't flicker on the border.
   const bool folded = thighs && thigh < (mPosture == Posture::Sitting ? 0.72 : 0.6);
   const bool down = upright < (mPosture == Posture::Lying ? 0.55 : 0.4) && (!thighs || thigh < 0.6);

@@ -90,6 +90,15 @@ Chord voiceChord(const NoteSet& chord, const Chord& before, int gap = 1);
  */
 Chord moveNotes(Chord chord, int by, int top = 127);
 
+/** The chord with another of its notes, this many semitones above the root, in the bass. */
+Chord overBass(Chord chord, int root, int step);
+
+/**
+ * Moves note `i` of the chord `by` places up through the notes of the scale that fit the others. Unlike
+ * bendNotes it goes as far as it takes, so that a change is heard in every chord.
+ */
+Chord varyNote(Chord chord, int i, int by, const Key& key, int top = 127);
+
 /** Fingers of the pitch hand, counted from the index finger. */
 using Fingers = Few<int, 4>;
 

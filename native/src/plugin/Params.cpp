@@ -102,6 +102,7 @@ void defineParams(IPluginBase& plugin) {
   toggle(kFingerChords, "Fingers change chords", s.fingerChords);
   plugin.GetParam(kGap)->InitInt("Step gap", s.gap, 1, 4, "", 0, group);
   choice(kLeap, "Widest leap", 0, {"an octave", "two octaves", "any"});
+  toggle(kKeySigns, "Signs change the scale", s.keySigns);
   note(kNoteCeiling, "Note ceiling", s.limits.top, kChordTop, 108);
 
   group = "Humming";
@@ -123,6 +124,7 @@ void defineParams(IPluginBase& plugin) {
   toggle(kBodyPosture, "Sitting plays lower", s.bodyPosture);
   toggle(kBodyTurn, "Turning away softens", s.bodyTurn);
   toggle(kBodyVisible, "Show body", true);
+  toggle(kBodyParts, "Body varies the notes", s.bodyParts);
 
   group = "MIDI";
   choice(kLeadMode, "Theremin plays", s.leadMode, {"what suits the tuning", "pitch bend", "separate notes"});
@@ -179,6 +181,9 @@ const char* helpFor(int param) {
       return "Bend one finger of the hand by the rod to move its own note of the chord to the nearest one that fits: up, or "
              "down when the hand is low on the rod. The index finger has the lowest note. Straighten it and the note goes "
              "back.";
+    case kKeySigns:
+      return "Close a hand and hold the thumb up for major, down for minor, or to the side for the next scale like it. With "
+             "the whole body: arms up, arms crossed, or hands on the hips. Hold it for half a second.";
     case kGap:
       return "How far notes move at least: from one note of a riff to the next, when a finger changes the chord, and on top "
              "of each new chord. 1 is any step of the scale, 2 a third, 3 a fourth and 4 a fifth.";
@@ -207,6 +212,9 @@ const char* helpFor(int param) {
     case kBodySteps: return "What each step does while you walk. The next chord needs Play chords; without it steps play notes.";
     case kBodyPosture: return "Sitting or lying down plays an octave lower.";
     case kBodyTurn: return "Turning your back makes the sound darker, with brightness (CC 74).";
+    case kBodyParts:
+      return "Over chords, always in the scale. Tilt your head: the theremin's note. Lean sideways: the chord, higher or "
+             "lower. Lift an elbow: a note in the chord, further over the shoulder. Lift a knee: another bass.";
     case kStepChannel: return "The notes your steps play. It goes along with the hand by the rod.";
     case kLeadMode:
       return "Pitch bend glides like a theremin. Separate notes step. What suits the tuning: notes when the pitch is "
@@ -262,6 +270,7 @@ Settings readSettings(const IPluginBase& plugin) {
   s.riffs = on(kRiffs);
   s.melodyLevel = value(kMelodyLevel);
   s.fingerChords = on(kFingerChords);
+  s.keySigns = on(kKeySigns);
   s.gap = whole(kGap);
   s.limits.leap = kLeaps[whole(kLeap)];
   s.limits.top = kChordTop + whole(kNoteCeiling);
@@ -280,6 +289,7 @@ Settings readSettings(const IPluginBase& plugin) {
   s.stepLevel = value(kStepLevel);
   s.bodyPosture = on(kBodyPosture);
   s.bodyTurn = on(kBodyTurn);
+  s.bodyParts = on(kBodyParts);
 
   choose(kLeadMode, s.leadMode);
   s.bendRange = whole(kBendRange);

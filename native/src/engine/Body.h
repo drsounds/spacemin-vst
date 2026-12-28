@@ -3,6 +3,7 @@
 #include <array>
 
 #include "Hand.h"
+#include "KeySigns.h"
 #include "Music.h"
 
 // From the points of a body in the picture to how it moves, and from there to what it plays.
@@ -113,6 +114,21 @@ private:
   double mLastStep = -1e9;
 };
 
+/**
+ * How the parts of a body vary the chords, each its own note. Steps are 0 at rest; left and right are
+ * the body's own.
+ */
+struct BodyParts {
+  /** Tilted to the right 1, to the left -1. */
+  int head = 0;
+  /** Leaning to the right 1 or 2, to the left -1 or -2. */
+  int lean = 0;
+  /** Lifted from the side 1, over the shoulder 2: the left one, then the right one. */
+  std::array<int, 2> elbows{};
+  /** The knee that is lifted: 0 the left one, 1 the right one, -1 none. */
+  int knee = -1;
+};
+
 /** What the tracker sees of a body that plays the note and the volume instead of the hands. */
 struct Body {
   /** A body plays, whether it is seen or not. */
@@ -121,6 +137,9 @@ struct Body {
   /** Its legs are in the picture, so steps and sitting can be told. */
   bool legs = true;
   BodyReading reading;
+  BodyParts parts;
+  /** The pose of its arms, if it is one that changes the scale. */
+  KeySign sign = KeySign::None;
   /** Counts the steps. */
   unsigned steps = 0;
 };

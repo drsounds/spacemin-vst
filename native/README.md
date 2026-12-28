@@ -77,6 +77,21 @@ With **Play chords** on, under **FINGERS**:
 - **Widest leap** and **Note ceiling** keep the riffs, and the theremin over the chords, from jumping to
   far, shrill octaves. A note that would is played in a closer octave. Humming has its own octave.
 
+### Changing the scale
+
+With **Play chords** on, a sign changes the scale while you play. Hold it for half a second, and the new
+scale comes on the next beat, like a new chord:
+
+| Scale | A closed hand with | The whole body |
+| --- | --- | --- |
+| Major | The thumb up | Both arms up |
+| Minor | The thumb down | Arms crossed on the chest |
+| The next one like it | The thumb out to the side | Hands on the hips |
+
+The next one goes from major to Lydian and Mixolydian, and from minor to harmonic minor, melodic minor,
+Dorian and Phrygian. The scale lasts until **Chord scale** is changed or the chords are switched off, and
+the chord card shows it. The setting itself stays as it was. **Signs change the scale** turns this off.
+
 ### Humming
 
 Press **Turn microphone on** and hum. Your voice picks chords that hold its note and plays along as a
@@ -100,6 +115,19 @@ With **Play chords** on, the body plays chords, and each step brings the next on
 hips and face the camera: the hand on the rod's side changes chord with its gesture and bends notes with
 its fingers, and the other hand's fingers play riffs. Stand as close as you can, so that they are easy
 to see.
+
+Each part of the body also has notes of its own, always in the scale that plays:
+
+| Part | Varies |
+| --- | --- |
+| Head, tilted right or left | The theremin's note, one step up or down |
+| Upper body, leaning right or left | The whole chord, higher or lower |
+| Left elbow, lifted | The lowest note over the bass, and further when it is over the shoulder |
+| Right elbow, lifted | The note above that one, in the same way |
+| Left or right knee, lifted | The bass: the chord's third or fifth instead of its root |
+
+They need **Play chords**, and **Body varies the notes** turns them off. A lifted knee is also a step, so
+set **Steps play** to **nothing** to only change the bass.
 
 **In time.** With **Play chords** on, new chords wait for the next beat or bar, and melodies and the
 theremin's own note for the next half beat, beat or bar. The beats are the host's while it plays;

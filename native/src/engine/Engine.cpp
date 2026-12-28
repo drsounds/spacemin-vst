@@ -39,8 +39,8 @@ Engine::LeadRules Engine::leadRules(const Settings& s, const ChordOptions& optio
     rules.pull = std::max(rules.pull, kChordPull);
     if (s.chordLead == ChordLead::Chord) rules.notes = mChords.harmony(options);
     else {
-      rules.notes = {s.key.root, {}};
-      for (int step : chordScaleSteps(s.key.scale)) rules.notes.steps.push(step);
+      rules.notes = {options.key.root, {}};
+      for (int step : chordScaleSteps(options.key.scale)) rules.notes.steps.push(step);
     }
   }
   rules.stepped = s.leadMode == LeadMode::Notes || (s.leadMode == LeadMode::Auto && rules.pull >= 0.5);
@@ -117,7 +117,11 @@ void Engine::step(const Beat& time, const Performance& performance, const Instru
     mChordFingers.reset();
     mGesture = false;
     mHeight = 0;
+    mSigns.reset();
+    mScale.reset();
   }
+  // What plays along keeps to the scale that is heard.
+  if (s.chordsOn) options = mChords.inScale(options);
 
   const LeadRules rules = leadRules(s, options);
   playLead(time.seconds, reading, s, rules);
@@ -127,6 +131,8 @@ void Engine::step(const Beat& time, const Performance& performance, const Instru
   mNow.chords = s.chordsOn;
   mNow.degree = mChords.degree();
   mNow.nextDegree = mChords.nextDegree(options);
+  mNow.scale = static_cast<int>(options.key.scale);
+  mNow.bass = mChords.bass();
   mNow.waiting = mChords.waiting();
   const bool timed = s.chordsOn && mChords.clock().running() && options.chordGrid + options.melodyGrid > 0;
   mNow.beat = timed ? mod(static_cast<int>(BeatClock::line(mChords.clock().beat(), 1)), meter) : -1;
@@ -180,7 +186,15 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
   // A whole body plays chords too, with or without its hands. A hand of it that is lost for a moment
   // in the middle of a gesture must not make another one when it is back.
   const bool bodyPlays = performance.body.on && !reading.hand;
-  if (hand.present) mGesture = makesGesture(hand, s.chordGesture, mGesture);
+  const auto thumbOf = [&](const Hand& from) {
+    return s.keySigns && from.present && !from.touch ? thumbSign(from.points) : KeySign::None;
+  };
+  const KeySign thumb = thumbOf(hand);
+  KeySign shown = thumb;
+  if (shown == KeySign::None) shown = thumbOf(hands.volume);
+  if (shown == KeySign::None && bodyPlays && s.keySigns) shown = performance.body.sign;
+  // A thumb sign is also a closed hand, and often a tilted one, which isn't meant for the chord.
+  if (hand.present) mGesture = thumb == KeySign::None && makesGesture(hand, s.chordGesture, mGesture);
   else if (!bodyPlays) mGesture = false;
   if (bodyPlays) mHeight = stepOfBody(performance.body.reading.height, mHeight);
   else mHeight = hand.present ? stepAtHeight(pitchPoint(hand.points), pose, mHeight) : 0;
@@ -188,11 +202,18 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
   input.hand = hand.present || bodyPlays;
   input.gesture = mGesture;
   input.touch = hand.touch;
+  input.scale = readSigns(time.seconds, shown, s);
   input.reach = reading.reach;
   input.note = reading.note;
   // The height of a body's hand is its note already.
   if (s.heightMoves == HeightMoves::Lead && !bodyPlays) input.noteShift = mHeight;
   if (s.heightMoves == HeightMoves::Chord) input.chordShift = mHeight;
+  if (bodyPlays && s.bodyParts) {
+    const BodyParts& parts = performance.body.parts;
+    input.noteShift += parts.head;
+    input.chordShift += parts.lean;
+    input.parts = {parts.elbows, parts.knee + 1};
+  }
   // The mouse has no other fingers to bend.
   if (s.fingerChords && hand.present && !hand.touch) {
     mChordFingers.read(hand.points);
@@ -225,6 +246,16 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
     input.songNumber = performance.songNumber;
   }
   mChords.frame(time, input, options);
+}
+
+/** The scale the signs have chosen, until another one is set. */
+std::optional<ChordScale> Engine::readSigns(double seconds, KeySign shown, const Settings& s) {
+  mTime += seconds;
+  if (s.key.scale != mSetScale || !s.keySigns) mScale.reset();
+  mSetScale = s.key.scale;
+  const KeySign sign = mSigns.read(shown, mTime);
+  if (sign != KeySign::None) mScale = scaleAfter(sign, mScale.value_or(s.key.scale));
+  return mScale;
 }
 
 void Engine::playLead(double seconds, const Reading& reading, const Settings& s, const LeadRules& rules) {

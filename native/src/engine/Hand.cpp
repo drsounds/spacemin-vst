@@ -221,12 +221,14 @@ double tiltOf(const HandPoints& points) {
   return std::atan2(std::abs(points[9].x - points[0].x), std::abs(points[9].y - points[0].y)) / (kPi / 2);
 }
 
+bool isFist(const HandPoints& points) {
+  for (int i = 0; i < kFingers; i++)
+    if (bendOf(points, i) <= kBent) return false;
+  return true;
+}
+
 bool makesGesture(const Hand& hand, ChordGesture gesture, bool before) {
-  if (gesture == ChordGesture::Fist) {
-    for (int i = 0; i < kFingers; i++)
-      if (bendOf(hand.points, i) <= kBent) return false;
-    return true;
-  }
+  if (gesture == ChordGesture::Fist) return isFist(hand.points);
   if (gesture == ChordGesture::Tilt) return tiltOf(hand.points) > (before ? 0.4 : 0.6);
   return hand.pinch > (before ? 0.5 : 0.75);
 }

@@ -37,8 +37,10 @@ add_library(spacemin-core STATIC
   src/engine/Engine.cpp
   src/engine/Hand.cpp
   src/engine/Harmony.cpp
+  src/engine/KeySigns.cpp
   src/engine/MidiOut.cpp
   src/engine/Music.cpp
+  src/engine/PartsReader.cpp
   src/engine/Riffs.cpp
   src/engine/Song.cpp
   src/engine/Voices.cpp

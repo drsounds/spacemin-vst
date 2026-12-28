@@ -153,6 +153,9 @@ double bendOf(const HandPoints& points, int finger);
 /** 0 with the hand upright, 1 with it lying on its side. */
 double tiltOf(const HandPoints& points);
 
+/** All four fingers folded. */
+bool isFist(const HandPoints& points);
+
 /** What the pitch hand does to bring the next chord. */
 enum class ChordGesture { Pinch, Fist, Tilt, Count };
 /** `before`: whether it made the gesture a moment ago. */

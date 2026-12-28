@@ -41,12 +41,16 @@ Fingers, voice and body, all under *Settings*:
 - *Chords*: bending a finger of the hand by the rod changes its own note of the chord. Each finger of
   the other hand plays its own type of riff, and the step gap sets how far notes leap. *Widest leap* and
   *Note ceiling* keep them, and the theremin, from jumping to far, shrill octaves.
+- *Signs change the scale*: close a hand and hold the thumb up for major, down for minor, or to the side for
+  the next scale like it. The whole body does the same with both arms up, arms crossed, or hands on the
+  hips.
 - *Humming* needs *Play chords*. Your voice picks chords and plays a melody, on the beat and in the
   key. The red dot takes down a whole phrase, which becomes a looping song with chords, kept in the
   DAW's project. Wear headphones: the microphone also hears what the DAW plays through speakers.
 - *Bodymin* plays the theremin with your whole body. Turning your back sends a lower brightness
   (CC 74). With chords on, each step brings the next one, and the fingers of hands you lift above your
-  hips change chords, bend them and play riffs.
+  hips change chords, bend them and play riffs. The head, the elbows, the knees and leaning each vary
+  notes of their own, always in the scale.
 
 The left hand's volume goes to both outputs, because the theremin has no other volume. The outputs
 follow your real hands: with the theremin set up for left-handed playing, they trade places.

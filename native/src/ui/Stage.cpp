@@ -427,8 +427,14 @@ void ChordControl::Draw(IGraphics& g) {
   }
   const NowPlaying& now = mPlugin.engine().now();
   const Settings s = readSettings(mPlugin);
-  const auto name = [&](int degree) { return chordName(degree, s.key, s.chordFormat); };
-  const std::string current = name(now.degree), next = name(now.nextDegree);
+  // A sign may have changed the scale that is set.
+  const Key key{s.key.root, static_cast<ChordScale>(now.scale.load())};
+  const std::string scale = std::string(pitchName(key.root)) + " " + mPlugin.GetParam(kChordsScale)->GetDisplayText(now.scale);
+  g.DrawText(letters(16, faded(kCream, 0.72), EAlign::Far), scale.c_str(), mRECT.GetFromTop(26).GetPadded(-14, -4, -14, 0));
+  const auto name = [&](int degree) { return chordName(degree, key, s.chordFormat); };
+  std::string current = name(now.degree);
+  if (const int bass = now.bass; bass >= 0 && bass != chordRoot(now.degree, key)) current += std::string("/") + pitchName(bass);
+  const std::string next = name(now.nextDegree);
   const IRECT row = inside.GetFromTop(46);
   const IText big = letters(44, kCream, EAlign::Near, kSemiBold);
   g.DrawText(big, current.c_str(), row);
@@ -440,7 +446,7 @@ void ChordControl::Draw(IGraphics& g) {
   g.FillTriangle(ahead, x + 15, y - 5, x + 15, y + 5, x + 22, y);
   g.DrawText(letters(26, ahead, EAlign::Near, kSemiBold), next.c_str(), IRECT(x + 30, row.T, row.R, row.B));
 
-  // Which notes the fingers have moved, and the riff that plays.
+  // Which notes the fingers and the body have moved, and the riff that plays.
   std::string moved;
   for (uint32_t moves = now.moves; moves; moves >>= 8)
     moved = std::string(pitchName(moves >> 4 & 15)) + " to " + pitchName(moves & 15) + (moved.empty() ? "" : ", ") + moved;

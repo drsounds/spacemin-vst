@@ -93,6 +93,9 @@ enum Param {
   // How far and how high notes go
   kLeap,
   kNoteCeiling,
+  // Which notes the body varies, and signs for the scale
+  kBodyParts,
+  kKeySigns,
   kNumParams
 };
 
