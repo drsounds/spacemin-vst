@@ -103,6 +103,7 @@ void Engine::step(const Beat& time, const Performance& performance, const Instru
   options.progression = s.progression;
   options.riffs = s.riffs;
   options.gap = s.gap;
+  options.limits = s.limits;
   options.meter = meter;
   options.chordGrid = gridOf(s.chordTiming, meter);
   options.melodyGrid = gridOf(s.melodyTiming, meter);
@@ -255,7 +256,9 @@ void Engine::playLead(double seconds, const Reading& reading, const Settings& s,
     }
     mAnchor = nearest;
     mAnchored = true;
-    const int moved = stepInSet(nearest, rules.notes, shift);
+    int moved = stepInSet(nearest, rules.notes, shift);
+    if (s.chordsOn) moved = mLimiter.place(moved, s.limits);
+    else mLimiter.reset();
     if (rules.stepped) {
       mPitch = moved;
       mOut.bend(0, Voice::Lead);
@@ -356,6 +359,7 @@ void Engine::letGo() {
   mOut.restControllers();
   mLeadNote = -1;
   mAnchored = false;
+  mLimiter.reset();
   mGain = 0;
   mBody = {};
   mMuffled = false;

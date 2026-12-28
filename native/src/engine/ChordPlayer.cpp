@@ -79,6 +79,7 @@ void ChordPlayer::silence() {
   mMoved.clear();
   mBends.clear();
   sing(-1, 0);
+  mLimiter.reset();
   mLive = mStruck = mSounding = false;
   mWaiting = mHadHand = mShownHand = mShownGesture = mArmed = false;
   mShownFinger = mBent = mFinger = -1;
@@ -207,8 +208,8 @@ void ChordPlayer::playChord(const ChordOptions& o) {
     mVoicing = voiceChord(wanted, mVoicing, o.gap);
     mVoiced = wanted;
   }
-  mPlain = moveNotes(mVoicing, mChordShift);
-  mShape = bendNotes(mPlain, mSounding ? mBends : Fingers{}, mBendBy, o.key, o.gap);
+  mPlain = moveNotes(mVoicing, mChordShift, o.limits.top);
+  mShape = bendNotes(mPlain, mSounding ? mBends : Fingers{}, mBendBy, o.key, o.gap, o.limits.top);
   mMoved.clear();
   for (int i = 0; i < mPlain.size(); i++)
     if (mPlain[i] != mShape[i]) mMoved.push({mPlain[i], mShape[i]});
@@ -249,8 +250,11 @@ void ChordPlayer::playMelody(const ChordOptions& o) {
     const double beats = (mClock.running() ? mClock.beat() : 0) - mRiffFrom;
     const int step = std::max(0, static_cast<int>(BeatClock::line(beats, kRiffNote)));
     above = riffNotes(static_cast<Riff>(mFinger), shape, o.gap)[step % kRiffLength];
+    // Two notes of a riff can end up on the same key, and both are heard.
+    if (step != mRiffAt) sing(-1, 0);
+    mRiffAt = step;
   }
-  sing(melodyRoot(chord.root, mPlain) + above, o.melodyLevel);
+  sing(mLimiter.place(melodyRoot(chord.root, mPlain) + above, o.limits), o.melodyLevel);
 }
 
 void ChordPlayer::sing(int note, double level) {

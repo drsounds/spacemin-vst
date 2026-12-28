@@ -62,4 +62,18 @@ int stepInSet(int note, const NoteSet& notes, int by) {
   return note;
 }
 
+int NoteLimiter::place(int note, const NoteLimits& limits) {
+  if (mPlaying && note == mAsked && mPlayed <= limits.top) return mPlayed;
+  int placed = note;
+  while (placed > limits.top) placed -= 12;
+  if (mPlaying && limits.leap > 0) {
+    const int from = std::min(mPlayed, limits.top);
+    while (placed - from > 12 * limits.leap) placed -= 12;
+    while (from - placed > 12 * limits.leap) placed += 12;
+  }
+  mPlaying = true;
+  mAsked = note;
+  return mPlayed = placed;
+}
+
 }  // namespace spacemin

@@ -122,6 +122,8 @@ private:
   int mLeadNote = -1;
   int mAnchor = 0;
   bool mAnchored = false;
+  /** Keeps the lead near the note before while chords play. */
+  NoteLimiter mLimiter;
 
   /** Seconds since the last step, at the start of a block. */
   double mCarried = 0;

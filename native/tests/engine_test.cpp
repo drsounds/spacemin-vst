@@ -252,6 +252,61 @@ TEST("one note of the chord moves at a time, and nothing goes under the bass", {
   CHECK(moveNotes(chord, -2) == Chord{48, 52, 55, 60});
 })
 
+TEST("a note that leaps too far or too high is played in a closer octave, and a still hand stays there", {
+  NoteLimiter limiter;
+  NoteLimits limits{91, 1};
+  CHECK(limiter.place(48, limits) == 48);
+  for (int i = 0; i < 3; i++) CHECK(limiter.place(84, limits) == 60);
+  CHECK(limiter.place(83, limits) == 71);
+  CHECK(limiter.place(50, limits) == 62);
+  limits.leap = 0;
+  CHECK(limiter.place(99, limits) == 87);
+  limits.top = 80;
+  CHECK(limiter.place(99, limits) == 75);
+  limiter.reset();
+  limits.leap = 1;
+  CHECK(limiter.place(36, limits) == 36);
+  CHECK(moveNotes(Chord{48, 64, 67, 72}, 2, 76) == Chord{48, 67, 72, 76});
+})
+
+TEST("melodies never go over the ceiling or leap further than allowed, and keep their beat", {
+  for (int format = 0; format < static_cast<int>(ChordFormat::Count); format++)
+    for (int shift : {0, 2})
+      for (int root = 0; root < 12; root++) {
+        Player p;
+        p.o.key.root = root;
+        p.o.format = static_cast<ChordFormat>(format);
+        p.o.gap = 2;
+        p.input.chordShift = shift;
+        for (int i = 0; i < 128; i++) {
+          if (i % 8 == 7) p.player.advance();
+          p.input.finger = i / 16 % 4;
+          p.frames(1, 0.5);
+        }
+        CHECK(p.log.size() == 128);
+        for (size_t i = 0; i < p.log.size(); i++) {
+          CHECK(p.log[i] <= 91);
+          if (i) CHECK(std::abs(p.log[i] - p.log[i - 1]) <= 12);
+        }
+      }
+})
+
+TEST("over chords a quick movement of the hand stays within an octave, and alone it goes all the way", {
+  for (const bool chords : {true, false}) {
+    Rig rig;
+    rig.s.chordsOn = chords;
+    rig.s.leadMode = LeadMode::Notes;
+    rig.pitchHand(48);
+    rig.run(1);
+    rig.pitchHand(84);
+    rig.run(1);
+    const auto notes = rig.of(0x90, rig.s.leadChannel);
+    CHECK(notes.size() >= 2);
+    CHECK(notes.front().data1 <= 52);
+    CHECK((notes.back().data1 - notes.front().data1 <= 12) == chords);
+  }
+})
+
 TEST("the next chord follows the hand", {
   const double g = 67, e = 64;
   CHECK(nextFitting(0, kC, ChordFormat::Triad, nullptr, {}) == 3);

@@ -90,6 +90,9 @@ enum Param {
   kBodyTurn,
   kBodyVisible,
   kStepChannel,
+  // How far and how high notes go
+  kLeap,
+  kNoteCeiling,
   kNumParams
 };
 

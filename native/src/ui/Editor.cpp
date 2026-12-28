@@ -27,7 +27,7 @@ const std::vector<Tab>& tabs() {
       {"CHORDS",
        {kChordsOn, kChordsRoot, kChordsScale, kChordsFormat, kChordsProgression, kChordsGesture, kChordsTiming, kMelodyTiming,
         kHostSync, kTempo, kMeter, kHeightMoves, kChordLead, kChordLevel}},
-      {"FINGERS", {kFingerChords, kFingerMelodies, kRiffs, kGap, kMelodyLevel}},
+      {"FINGERS", {kFingerChords, kFingerMelodies, kRiffs, kGap, kLeap, kNoteCeiling, kMelodyLevel}},
       {"HUMMING", {kHumRole, kHumSnap, kHumInterval, kHumOctave, kHumLevel, kHumKey, kHumSensitivity}},
       {"BODY", {kBodyOn, kBodySensitivity, kBodyStill, kBodySteps, kStepLevel, kBodyPosture, kBodyTurn, kBodyVisible}},
       {"MIDI",

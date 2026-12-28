@@ -85,9 +85,10 @@ Chord voiceChord(const NoteSet& chord, const Chord& before, int gap = 1);
 
 /**
  * Moves one note of the chord to the nearest place above (`by` > 0) or below that is free for it:
- * the lowest one goes over the others, or the highest one under them. The bass stays.
+ * the lowest one goes over the others, or the highest one under them. The bass stays, and no
+ * note goes over `top`.
  */
-Chord moveNotes(Chord chord, int by);
+Chord moveNotes(Chord chord, int by, int top = 127);
 
 /** Fingers of the pitch hand, counted from the index finger. */
 using Fingers = Few<int, 4>;
@@ -96,9 +97,9 @@ using Fingers = Few<int, 4>;
  * Lets fingers change single notes of the chord: the first finger has the lowest note over the
  * bass, the next one the note above it, and so on. Each moves `by` places up (or down) to the
  * nearest note of the scale that fits the rest and is the step gap away, or closer when none is, or
- * stays when none fits.
+ * stays when none fits under `top`.
  */
-Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap = 1);
+Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap = 1, int top = 127);
 
 /** The chord's notes as semitones above its root, 0..11 in order, each once. */
 using Shape = Few<int, 5>;
