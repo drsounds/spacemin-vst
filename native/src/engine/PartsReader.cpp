@@ -64,15 +64,15 @@ void PartsReader::read(const BodyPoints& image, double aspect, Posture posture, 
   parts.head = stepOf(head ? (sinks(leftEar, rightEar) - sinks(left, right)) / kHeadStep : 0, mParts.head, -1, 1);
   const double lean = facing && whole ? degrees((hips.x - chest.x) * side, hips.y - chest.y) : 0;
   parts.lean = stepOf(lean / kLeanStep, mParts.lean, -2, 2);
-  bool lifted[2];
+  double drops[2];
   for (int n = 0; n < 2; n++) {
     const double height = (at(kShoulders[n]).y - at(kElbows[n]).y) / torso;
     parts.elbows[n] = upright && sees(kElbows[n]) ? stepOf((height - kElbowRest) / kElbowStep, mParts.elbows[n], 0, 2) : 0;
-    lifted[n] = whole && upright && posture != Posture::Sitting && sees(kKnees[n]) &&
-                at(kKnees[n]).y - at(kHips[n]).y < (mParts.knee == n ? kKneeDown : kKneeUp) * torso;
+    drops[n] = whole && upright && sees(kKnees[n]) ? (at(kKnees[n]).y - at(kHips[n]).y) / torso : 1e9;
   }
-  // One at a time: both are up when somebody crouches.
-  parts.knee = lifted[0] == lifted[1] ? -1 : lifted[0] ? 0 : 1;
+  // One at a time, over a leg that stands: both are up when somebody sits or crouches.
+  const auto lifted = [&](int n) { return drops[n] < (mParts.knee == n ? kKneeDown : kKneeUp) && drops[1 - n] > kKneeDown; };
+  parts.knee = lifted(0) ? 0 : lifted(1) ? 1 : -1;
   mParts = parts;
 
   if (!facing || !both(kElbows) || !both(kWrists)) return;

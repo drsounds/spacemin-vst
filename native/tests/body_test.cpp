@@ -16,6 +16,8 @@ struct Figure {
   /** Height of each foot over the floor, and how far ahead it is. */
   double lift[2] = {0, 0}, ahead[2] = {0, 0};
   bool seated = false;
+  /** The left thigh is held out level, on one leg. */
+  bool oneKnee = false;
   /** Degrees. */
   double turn = 0, lean = 0;
   /** Place across the picture, metres. */
@@ -40,6 +42,7 @@ BodyLandmarks pose(const Figure& f) {
     const double side = n ? -0.1 : 0.1;
     body[23 + n] = {side, 0, 0};
     body[25 + n] = f.seated ? Vec3{side, -0.05, -0.42} : Vec3{side, -0.42, -f.ahead[n] / 2};
+    if (f.oneKnee && n == 0) body[25] = {side, 0, -0.42};
     body[27 + n] = f.seated ? Vec3{side, -0.47, -0.42} : Vec3{side, -0.85 + f.lift[n], -f.ahead[n]};
   }
   BodyLandmarks out;
@@ -173,6 +176,7 @@ TEST("sitting, bending and lying down", {
   CHECK(seeWith([](Figure& f) { f.seated = true; }).posture == Posture::Sitting);
   CHECK(seeWith([](Figure& f) { f.lean = 55; }).posture == Posture::Bending);
   CHECK(seeWith([](Figure& f) { f.lean = 88, f.seated = true; }).posture == Posture::Lying);
+  CHECK(seeWith([](Figure& f) { f.oneKnee = true; }).posture == Posture::Standing);
   CHECK(seeWith([](Figure& f) { f.lean = 10; }).posture == Posture::Standing);
   // Behind a table there is no telling.
   CHECK(seeWith([](Figure& f) { f.seated = true, f.hidden = {25, 26, 27, 28}; }).posture == Posture::Standing);
@@ -420,7 +424,9 @@ TEST("each part of a body has its own steps, also in a mirrored picture", {
     CHECK(with({{14, {-0.7, 1.3}}}).is(0, 0, 0, 2, -1));
     CHECK(with({{25, {0.25, -0.2}}}).is(0, 0, 0, 0, 0));
     CHECK(with({{26, {-0.25, -0.2}}}).is(0, 0, 0, 0, 1));
+    // Sitting, also a little unevenly.
     CHECK(with({{25, {0.25, -0.2}}, {26, {-0.25, -0.2}}}).is(0, 0, 0, 0, -1));
+    CHECK(with({{25, {0.25, -0.45}}, {26, {-0.25, -0.55}}}).is(0, 0, 0, 0, -1));
   }
 })
 
