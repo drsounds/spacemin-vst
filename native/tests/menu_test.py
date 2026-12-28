@@ -55,11 +55,13 @@ def until(what, ask, seconds=10):
     raise AssertionError(f"no {what} within {seconds} seconds")
 
 
-def click(x, y):
+def click(x, y, slip=0):
     user.SetCursorPos(int(x), int(y))
     time.sleep(0.2)
     user.mouse_event(2, 0, 0, 0, 0)
     time.sleep(0.1)
+    user.mouse_event(1, slip, 0, 0, 0)
+    time.sleep(0.05)
     user.mouse_event(4, 0, 0, 0, 0)
     time.sleep(0.3)
 
@@ -68,17 +70,18 @@ def menu():
     return next((window for window, kind, _ in windows() if kind == "#32768"), None)
 
 
-def press(view, place):
+def press(view, place, slip=0):
     size, corner = wintypes.RECT(), wintypes.POINT(0, 0)
     user.GetClientRect(view, ctypes.byref(size))
     user.ClientToScreen(view, ctypes.byref(corner))
     scale = size.right / WIDTH
-    click(corner.x + place[0] * scale, corner.y + place[1] * scale)
+    click(corner.x + place[0] * scale, corner.y + place[1] * scale, slip)
 
 
 def open_menu(view, name, place):
     """Presses a choice. Returns its menu and the number of the entry that is ticked."""
-    press(view, place)
+    # A hand is never quite still: a menu under the mouse would take that for a choice.
+    press(view, place, slip=3)
     time.sleep(0.5)  # One that closes by itself has done so now.
     window = menu()
     assert window, f"{name}: no menu opened, or it didn't stay open"
