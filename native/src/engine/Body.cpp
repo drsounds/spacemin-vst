@@ -7,11 +7,14 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 
 constexpr int kNose = 0;
+constexpr int kElbows[] = {13, 14}, kLittle[] = {17, 18}, kIndex[] = {19, 20};
 constexpr int kShoulders[] = {11, 12}, kWrists[] = {15, 16}, kHips[] = {23, 24}, kKnees[] = {25, 26}, kAnkles[] = {27, 28};
 
 constexpr double kSeen = 0.5;
 /** Ankles are often half hidden by the other leg. */
 constexpr double kFootSeen = 0.3;
+/** A hand gestures from this far above the hips, in torso lengths. Hanging hands are around 0. */
+constexpr double kRaised = 0.15;
 
 /** The playing hand's range, in torso lengths above the hips. Hanging arms are around 0. */
 constexpr double kLow = -0.9, kHigh = 1.9;
@@ -50,6 +53,25 @@ Vec3 middle(const BodyPoints& p, const int (&pair)[2]) {
 double follow(double dt, double tau) { return 1 - std::exp(-dt / tau); }
 
 }  // namespace
+
+HandPlaces handPlaces(const BodyPoints& image, double aspect) {
+  const auto length = [&](const Vec3& a, const Vec3& b) { return std::hypot((a.x - b.x) * aspect, a.y - b.y); };
+  const Vec3 hips = middle(image, kHips);
+  const double torso = length(middle(image, kShoulders), hips);
+  const double shoulders = length(image[kShoulders[0]].at, image[kShoulders[1]].at);
+  HandPlaces out;
+  for (int n = 0; n < 2; n++) {
+    const Vec3& wrist = image[kWrists[n]].at;
+    if (!sees(image[kWrists[n]]) || hips.y - wrist.y < kRaised * torso) continue;
+    const Vec3 &little = image[kLittle[n]].at, &index = image[kIndex[n]].at;
+    // Whatever way the body turns or leans, one of these is seen at about its full length.
+    const double forearm = length(image[kElbows[n]].at, wrist);
+    out[n] = {true, wrist.x, wrist.y,
+              wrist.x + ((little.x + index.x) / 2 - wrist.x) * 1.1, wrist.y + ((little.y + index.y) / 2 - wrist.y) * 1.1,
+              std::max({torso, shoulders * 1.3, forearm * 1.8}) * 0.9};
+  }
+  return out;
+}
 
 void BodyReader::Tracked::move(bool seen, double toX, double toY, double dt) {
   if (!seen || !known) {

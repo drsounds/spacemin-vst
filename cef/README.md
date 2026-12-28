@@ -44,7 +44,8 @@ Fingers, voice and body, all under *Settings*:
   key. The red dot takes down a whole phrase, which becomes a looping song with chords, kept in the
   DAW's project. Wear headphones: the microphone also hears what the DAW plays through speakers.
 - *Bodymin* plays the theremin with your whole body. Turning your back sends a lower brightness
-  (CC 74).
+  (CC 74). With chords on, each step brings the next one, and the fingers of hands you lift above your
+  hips change chords, bend them and play riffs.
 
 The left hand's volume goes to both outputs, because the theremin has no other volume. The outputs
 follow your real hands: with the theremin set up for left-handed playing, they trade places.

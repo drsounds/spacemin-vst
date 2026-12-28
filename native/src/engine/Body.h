@@ -41,6 +41,23 @@ struct BodyReading {
   bool step = false;
 };
 
+/**
+ * Where a hand of a body is. From across the room it is too small to find in the whole picture, but
+ * the body's points tell where to look.
+ */
+struct HandPlace {
+  /** The hand is seen, and held above the hips. */
+  bool raised = false;
+  /** 0..1 from the picture's top left corner. */
+  double wristX = 0, wristY = 0;
+  /** The middle of a square around the hand, and its side in picture heights. */
+  double x = 0, y = 0, size = 0;
+};
+/** The body's own left hand, then its right one. */
+using HandPlaces = std::array<HandPlace, 2>;
+/** `aspect`: the picture's width / height. */
+HandPlaces handPlaces(const BodyPoints& image, double aspect);
+
 /** What the body is doing, for the display. */
 enum class BodyActivity { Still, Moving, Walking, Turned, Bending, Sitting, Lying };
 /** One word for all of it. */
@@ -96,7 +113,7 @@ private:
   double mLastStep = -1e9;
 };
 
-/** What the tracker sees of a body that plays instead of the hands. */
+/** What the tracker sees of a body that plays the note and the volume instead of the hands. */
 struct Body {
   /** A body plays, whether it is seen or not. */
   bool on = false;
@@ -107,6 +124,12 @@ struct Body {
   /** Counts the steps. */
   unsigned steps = 0;
 };
+
+/**
+ * Whether a hand is at the instrument. Those of a whole body aren't: they only gesture, and the body
+ * plays the note and the volume. The mouse always reaches it.
+ */
+inline bool reaches(const Hand& hand, const Body& body) { return hand.present && (!body.on || hand.touch); }
 
 /** Turns what a body does into what the theremin plays, and steps into notes. */
 class BodyVoice {

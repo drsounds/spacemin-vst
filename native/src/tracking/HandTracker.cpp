@@ -14,6 +14,13 @@ constexpr size_t kMaxHands = 2;
 /** With one hand in sight, the other is looked for in every this many pictures: it is slow. */
 constexpr int kLookAgain = 5;
 
+/** The same for a hand of a body: one of them in every this many pictures. */
+constexpr int kLookAgainAt = 2;
+/** A hand is the one at a wrist when its own is this near, in sides of the square around it. */
+constexpr double kNear = 0.35;
+/** Closer than this, two hands are the same one. */
+constexpr double kSameHand = 0.1;
+
 /** Surer than this (0..1) counts as a palm, and as a hand. */
 constexpr float kPalmScore = 0.5f;
 constexpr float kHandScore = 0.5f;
@@ -47,7 +54,8 @@ std::vector<Landmarks> HandTracker::track(const Picture& picture) {
   std::vector<Region> regions = mFollowed;
   if (regions.empty() || (regions.size() < kMaxHands && ++mSincePalms >= kLookAgain)) {
     mSincePalms = 0;
-    for (const Region& palm : findPalms(picture)) {
+    const double side = std::max(picture.width, picture.height);
+    for (const Region& palm : findPalms(picture, picture.width / 2.0, picture.height / 2.0, side)) {
       const auto same = [&](const Region& r) { return overlap(r, palm); };
       if (std::none_of(regions.begin(), regions.end(), same)) regions.push_back(palm);
     }
@@ -66,10 +74,54 @@ std::vector<Landmarks> HandTracker::track(const Picture& picture) {
   return hands;
 }
 
-std::vector<HandTracker::Region> HandTracker::findPalms(const Picture& picture) {
-  const double side = std::max(picture.width, picture.height);
+std::array<std::optional<Landmarks>, 2> HandTracker::track(const Picture& picture, const HandPlaces& places) {
+  std::array<std::optional<Landmarks>, 2> hands;
+  if (!mReady || picture.width < 2 || picture.height < 2) return hands;
+  const double width = picture.width, height = picture.height;
+
+  for (int n = 0; n < 2; n++)
+    if (!places[n].raised) mFollowedAt[n].reset();
+  const auto missing = [&](int n) { return places[n].raised && !mFollowedAt[n]; };
+  if (++mSincePalms >= kLookAgainAt && (missing(0) || missing(1))) {
+    mSincePalms = 0;
+    if (!missing(mTurn)) mTurn = 1 - mTurn;
+    const HandPlace& place = places[mTurn];
+    const double x = place.x * width, y = place.y * height;
+    const auto off = [&](const Region& r) { return std::hypot(r.x - x, r.y - y); };
+    const auto palms = findPalms(picture, x, y, place.size * height);
+    const auto nearest =
+      std::min_element(palms.begin(), palms.end(), [&](const Region& a, const Region& b) { return off(a) < off(b); });
+    if (nearest != palms.end()) mFollowedAt[mTurn] = *nearest;
+    mTurn = 1 - mTurn;
+  }
+
+  /** Sides of the square around the wrist from it to the hand's own. */
+  const auto distanceTo = [&](int n, double x, double y, const Landmarks& hand) {
+    return std::hypot((hand.image[0].x - x) * width, (hand.image[0].y - y) * height) / (places[n].size * height);
+  };
+  std::array<double, 2> off{};
+  for (int n = 0; n < 2; n++) {
+    if (!mFollowedAt[n]) continue;
+    Landmarks hand;
+    if (findPoints(picture, *mFollowedAt[n], hand)) {
+      off[n] = distanceTo(n, places[n].wristX, places[n].wristY, hand);
+      if (off[n] < kNear) hands[n] = hand;
+    }
+  }
+  // When both follow one hand, it belongs to the nearer wrist.
+  if (hands[0] && hands[1] && distanceTo(0, hands[1]->image[0].x, hands[1]->image[0].y, *hands[0]) < kSameHand)
+    hands[off[0] > off[1] ? 0 : 1].reset();
+  for (int n = 0; n < 2; n++) {
+    if (hands[n]) mFollowedAt[n] = regionAround(*hands[n], picture);
+    else mFollowedAt[n].reset();
+  }
+  return hands;
+}
+
+std::vector<HandTracker::Region> HandTracker::findPalms(const Picture& picture, double middleX, double middleY,
+                                                        double side) {
   ncnn::Extractor run = mNetworks->detector.create_extractor();
-  run.input("in", cut(picture, picture.width / 2.0, picture.height / 2.0, side, 0, kDetectorSize, false));
+  run.input("in", cut(picture, middleX, middleY, side, 0, kDetectorSize, false));
 
   // Two grids of cells, coarse then fine. Each cell guesses at a few palms: a score, and where the
   // palm and seven points on it are, in pixels from the middle of the cell.
@@ -121,8 +173,8 @@ std::vector<HandTracker::Region> HandTracker::findPalms(const Picture& picture) 
     const double angle = upright(mean.wristX, mean.wristY, mean.knuckleX, mean.knuckleY);
     const double width = mean.w * side, height = mean.h * side;
     out.push_back({
-      picture.width / 2.0 + (mean.x - 0.5) * side + 0.5 * height * std::sin(angle),
-      picture.height / 2.0 + (mean.y - 0.5) * side - 0.5 * height * std::cos(angle),
+      middleX + (mean.x - 0.5) * side + 0.5 * height * std::sin(angle),
+      middleY + (mean.y - 0.5) * side - 0.5 * height * std::cos(angle),
       std::max(width, height) * 2.6,
       angle,
     });

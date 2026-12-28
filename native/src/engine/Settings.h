@@ -98,9 +98,9 @@ struct Settings {
   double humSensitivity = 50;
   HumKey humKey = HumKey::Move;
 
-  // The whole body instead of the hands
+  // The whole body plays the note and the volume instead of the hands
   double bodySensitivity = 50, bodyStill = 20;
-  BodySteps bodySteps = BodySteps::Note;
+  BodySteps bodySteps = BodySteps::Chord;
   double stepLevel = 60;
   bool bodyPosture = true, bodyTurn = true;
 

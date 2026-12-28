@@ -189,7 +189,8 @@ const char* helpFor(int param) {
     case kHumChannel: return "The voice's and the hummed song's. It goes along with the hand by the rod.";
     case kBodyOn:
       return "Step back until all of you is in the picture. Raise a hand for higher notes, reach down for lower ones. The "
-             "more you move, the louder it gets, so clean, dance or walk around.";
+             "more you move, the louder it gets, so clean, dance or walk around. With Play chords on, the fingers of hands "
+             "you lift above your hips change chords, bend notes and play riffs, as at the theremin.";
     case kBodySensitivity: return "How small a movement is heard.";
     case kBodyStill: return "How loud it plays while you stand still.";
     case kBodySteps: return "What each step does while you walk. The next chord needs Play chords; without it steps play notes.";

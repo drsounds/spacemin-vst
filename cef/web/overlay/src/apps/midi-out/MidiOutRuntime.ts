@@ -109,7 +109,7 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     const otherOut = handOut("volume", s.midiMelodyChannel, s.midiHands, pitchLeft);
     this.sendGestures(perf, out, otherOut, at);
     this.sendTurn(perf, out, at);
-    const other = perf.hand("volume");
+    const other = perf.reaching("volume");
     if (other) {
       // The theremin needs the volume too, and gets it below. Here it is the hand's own, for
       // whatever its output steers. Busy with melodies, the hand has none.
@@ -188,7 +188,7 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
 
   /** A body that turns away sounds darker. */
   private sendTurn(perf: FrameContext["performance"], out: number, at: number | null) {
-    const muffled = perf.hand("pitch") ? 0 : (perf.body?.muffled ?? 0);
+    const muffled = perf.reaching("pitch") ? 0 : (perf.body?.muffled ?? 0);
     if (this.darkened !== null && (this.darkened !== out || !perf.body)) {
       this.midi.control(this.darkened, GESTURE_CONTROLLERS.filter, BRIGHT, at);
       this.darkened = null;

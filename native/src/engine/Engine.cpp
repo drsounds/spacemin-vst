@@ -145,14 +145,14 @@ Engine::Reading Engine::readTheremin(double seconds, const Performance& performa
   const double depth = s.depthInfluence / 100;
   double volume = 1;
   if (!s.chordsOn || !s.fingerMelodies) {
-    if (hands.volume.present)
+    if (reaches(hands.volume, performance.body))
       volume = mHeldVolume = readVolume(volumeDistance(palmPoint(hands.volume.points), pose, depth), s.volumeReach / 100);
     else if (s.noVolumeHand == NoVolumeHand::Hold) volume = mHeldVolume;
     else if (s.noVolumeHand == NoVolumeHand::Silent) volume = 0;
   }
   Reading reading;
   reading.volume = volume;
-  reading.hand = hands.pitch.present;
+  reading.hand = reaches(hands.pitch, performance.body);
   if (reading.hand) {
     const double distance = pitchDistance(pitchPoint(hands.pitch.points), pose, depth);
     const PitchReading pitch = readPitch(distance, s.pitchReach / 100, s.tuningLow, s.tuningHigh);
@@ -176,16 +176,21 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
                         const Reading& reading, const ChordOptions& options) {
   const Hands& hands = performance.hands;
   const Hand& hand = hands.pitch;
-  mGesture = hand.present && makesGesture(hand, s.chordGesture, mGesture);
-  mHeight = hand.present ? stepAtHeight(pitchPoint(hand.points), pose, mHeight) : 0;
+  // A whole body plays chords too, with or without its hands. A hand of it that is lost for a moment
+  // in the middle of a gesture must not make another one when it is back.
+  const bool bodyPlays = performance.body.on && !reading.hand;
+  if (hand.present) mGesture = makesGesture(hand, s.chordGesture, mGesture);
+  else if (!bodyPlays) mGesture = false;
+  if (bodyPlays) mHeight = stepOfBody(performance.body.reading.height, mHeight);
+  else mHeight = hand.present ? stepAtHeight(pitchPoint(hand.points), pose, mHeight) : 0;
   ChordInput input;
-  // A whole body plays chords too, without hands to make a gesture with.
-  input.hand = hand.present || performance.body.on;
+  input.hand = hand.present || bodyPlays;
   input.gesture = mGesture;
   input.touch = hand.touch;
   input.reach = reading.reach;
   input.note = reading.note;
-  if (s.heightMoves == HeightMoves::Lead) input.noteShift = mHeight;
+  // The height of a body's hand is its note already.
+  if (s.heightMoves == HeightMoves::Lead && !bodyPlays) input.noteShift = mHeight;
   if (s.heightMoves == HeightMoves::Chord) input.chordShift = mHeight;
   // The mouse has no other fingers to bend.
   if (s.fingerChords && hand.present && !hand.touch) {
@@ -325,8 +330,8 @@ void Engine::sendControllers(double seconds, const Performance& performance, con
   Values& other = mOut.sameRoute(Voice::Lead, Voice::Melody) ? pitchHand : volumeHand;
   // The volume hand steers its own port too, so it can turn up something else. Not while its fingers
   // play: they would be turned down with it.
-  const bool bodyPlays = performance.body.on && !hands.pitch.present;
-  if (!(s.chordsOn && s.fingerMelodies) && !(bodyPlays && !hands.volume.present)) set(other, s.volumeController, reading.volume);
+  const bool bodyPlays = performance.body.on && !reading.hand;
+  if (!(s.chordsOn && s.fingerMelodies) && !(bodyPlays && !reaches(hands.volume, performance.body))) set(other, s.volumeController, reading.volume);
   // A body that turns away sounds darker, and is bright again once hands play instead.
   if (s.bodyTurn && bodyPlays) mMuffled = true;
   if (mMuffled) set(pitchHand, Controller::Brightness, kBright * (1 - kMuffle * reading.muffled));

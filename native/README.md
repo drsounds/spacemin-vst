@@ -89,9 +89,15 @@ The microphone also hears your speakers, so headphones work best.
 ### The whole body
 
 Turn on **Whole body plays** under **BODY** and step back until all of you is in the picture. Raise a
-hand for higher notes, reach down for lower ones. The more you move, the louder it gets. Steps play
-notes or bring the next chord, sitting down plays an octave lower, and turning away makes the sound
-darker (CC 74). The mouse can still play the instrument.
+hand for higher notes, reach down for lower ones. The more you move, the louder it gets. Sitting down
+plays an octave lower, and turning away makes the sound darker (CC 74). The mouse can still play the
+instrument.
+
+With **Play chords** on, the body plays chords, and each step brings the next one. Without it, or with
+**Steps play** on **a note**, steps play notes. Your fingers join in when you lift a hand above your
+hips and face the camera: the hand on the rod's side changes chord with its gesture and bends notes with
+its fingers, and the other hand's fingers play riffs. Stand as close as you can, so that they are easy
+to see.
 
 **In time.** With **Play chords** on, new chords wait for the next beat or bar, and melodies and the
 theremin's own note for the next half beat, beat or bar. The beats are the host's while it plays;

@@ -185,6 +185,13 @@ int stepAtHeight(const Vec3& p, const InstrumentPose& pose, int before) {
   return std::clamp(step, -kHeightSteps, kHeightSteps);
 }
 
+int stepOfBody(double height, int before) {
+  constexpr double kMiddle = 0.55, kStep = 0.1;
+  const double at = (height - kMiddle) / kStep;
+  if (std::abs(at - before) < 0.65) return before;
+  return std::clamp(static_cast<int>(std::lround(at)), -kHeightSteps, kHeightSteps);
+}
+
 PitchReading readPitch(double distance, double reach, double low, double high) {
   if (low > high) std::swap(low, high);
   const double far = std::max(kPitchNear + 0.02, reach);

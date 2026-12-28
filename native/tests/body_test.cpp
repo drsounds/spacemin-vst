@@ -285,4 +285,78 @@ TEST("steps can bring the next chord", {
   CHECK(r.engine.now().degree == 4 && r.notes(4).empty());
 })
 
+namespace {
+
+/** An upright hand across the room, with these fingers bent. */
+Hand farHand(const std::vector<int>& bent = {}, double pinch = 0) {
+  Hand hand;
+  hand.present = true;
+  hand.pinch = pinch;
+  hand.points.fill({0, 0, -2.5});
+  for (int f = 0; f < kFingers; f++) {
+    const bool folded = std::count(bent.begin(), bent.end(), f) > 0;
+    const double up[] = {0.09, 0.12, folded ? 0.11 : 0.14, folded ? 0.09 : 0.16};
+    for (int i = 0; i < 4; i++) hand.points[5 + f * 4 + i] = {f * 0.02, up[i], -2.5};
+  }
+  return hand;
+}
+
+/** A body that plays chords, with nothing waiting for a beat. */
+struct ChordRig : Rig {
+  ChordRig() {
+    s.chordsOn = true;
+    s.progression = Progression::I_V_VI_IV;
+    s.chordTiming = s.melodyTiming = Timing::Off;
+    s.riffs = false;
+    Body& body = performance.body;
+    body.on = body.seen = true;
+    body.reading.speed = 2;
+    body.reading.height = 0.55;
+  }
+};
+
+}  // namespace
+
+TEST("a pinch of a body's hand brings the next chord, once, also if the hand is lost in it", {
+  ChordRig r;
+  Hand& hand = r.performance.hands.pitch;
+  const auto after = [&](const Hand& next) {
+    hand = next;
+    r.run(0.3);
+    return r.engine.now().degree.load();
+  };
+  CHECK(after(farHand()) == 0);
+  CHECK(after(farHand({}, 1)) == 4);
+  CHECK(after({}) == 4);
+  CHECK(after(farHand({}, 1)) == 4);
+  after(farHand());
+  CHECK(after(farHand({}, 1)) == 5);
+})
+
+TEST("a body's fingers bend the chord and play melodies while the body plays the note", {
+  ChordRig r;
+  Hands& hands = r.performance.hands;
+  hands.pitch = hands.volume = farHand();
+  r.run(1);
+  const auto lead = r.notes(1);
+  CHECK(lead.size() == 1 && r.engine.now().sounding);
+  CHECK(r.notes(0).empty() && r.engine.now().moves == 0);
+  hands.pitch = farHand({1});
+  hands.volume = farHand({2});
+  r.run(0.3);
+  CHECK(r.notes(0).size() == 1 && r.engine.now().moves != 0);
+  CHECK(r.engine.now().sounding);
+  hands.pitch = hands.volume = farHand();
+  r.run(0.3);
+  CHECK(r.engine.now().moves == 0);
+})
+
+TEST("only raised hands of a body have a place", {
+  Figure f;
+  f.left = {0.35, 0.45, 0};
+  const HandPlaces places = handPlaces(pose(f).image, kAspect);
+  CHECK(places[0].raised && !places[1].raised);
+  CHECK(places[0].size > 0.1 && places[0].size < 0.4);
+})
+
 int main() { return runTests(); }
