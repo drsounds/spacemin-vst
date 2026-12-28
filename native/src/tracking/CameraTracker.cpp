@@ -12,7 +12,7 @@ namespace {
 
 /** Keeps playing through this many seconds of lost tracking (a blurred picture or two). */
 constexpr double kHold = 0.15;
-/** A body moves slower than a hand, and is kept a little longer. */
+/** A body moves slower than a hand, and its hands are smaller and more often blurred: they are kept a little longer. */
 constexpr double kHoldBody = 0.3;
 /** A camera that shows nothing for this long isn't going to. */
 constexpr double kPatience = 8;
@@ -124,7 +124,10 @@ void CameraTracker::watch(Camera& camera, uint64_t session) {
     if (followsBody()) {
       BodyLandmarks body;
       const bool found = mPoseTracker->track(picture, time, body);
-      showBody(found ? &body : nullptr, picture.width, picture.height, time);
+      SeenHands hands;
+      if (found && mTracker->ready())
+        hands = mTracker->track(picture, handPlaces(body.image, static_cast<double>(picture.width) / picture.height));
+      showBody(found ? &body : nullptr, hands, picture.width, picture.height, time);
     } else {
       show(mTracker->ready() ? mTracker->track(picture) : std::vector<Landmarks>{}, picture.width, picture.height, time);
     }
@@ -154,13 +157,13 @@ bool CameraTracker::followsBody() {
   return mPoseTracker->ready();
 }
 
-void CameraTracker::showBody(const BodyLandmarks* found, int width, int height, double time) {
+void CameraTracker::showBody(const BodyLandmarks* found, const SeenHands& hands, int width, int height, double time) {
   const std::lock_guard<std::mutex> lock(mSceneMutex);
   mWidth = width;
   mHeight = height;
   mScene.view = viewOf(width, height, mOptions.fov);
   mScene.aspect = static_cast<double>(width) / height;
-  if (!mTouching) dropHands();
+  if (!mTouching) setBodyHands(hands, time);
   Body& body = mScene.body;
   if (!body.on) {
     mReader.reset();
@@ -198,15 +201,40 @@ void CameraTracker::show(const std::vector<Landmarks>& found, int width, int hei
   }
 }
 
+Hand CameraTracker::handOf(const HandPoints& raw, Role role, bool touch, double smoothing, double time) {
+  Hand hand;
+  hand.present = true;
+  hand.points = (role == Role::Pitch ? mPitchSmoother : mVolumeSmoother).apply(raw, smoothing, time);
+  hand.pinch = pinchOf(hand.points);
+  hand.touch = touch;
+  return hand;
+}
+
+/** Each is held on its own through a blurred picture or two, so losing one lets go of no chord. */
+void CameraTracker::setBodyHands(const SeenHands& seen, double time) {
+  Hands hands;
+  // In a mirror the right hand is on the right, by the rod. It stays that hand when they cross.
+  const int pitchSide = mOptions.mirrored != mOptions.pose.leftHanded ? 1 : 0;
+  for (int n = 0; n < 2; n++) {
+    HandPoints points;
+    if (seen[n] && placeHand(*seen[n], mWidth, mHeight, mOptions.fov, mOptions.mirrored, points)) mBodyHands[n] = {points, time};
+    const Role role = n == pitchSide ? Role::Pitch : Role::Volume;
+    if (mBodyHands[n] && time - mBodyHands[n]->seen <= kHoldBody)
+      (role == Role::Pitch ? hands.pitch : hands.volume) = handOf(mBodyHands[n]->points, role, false, mOptions.smoothing, time);
+    else {
+      mBodyHands[n].reset();
+      (role == Role::Pitch ? mPitchSmoother : mVolumeSmoother).reset();
+    }
+  }
+  mLone.reset();
+  mScene.hands = hands;
+}
+
 void CameraTracker::setHands(const std::vector<HandPoints>& placed, bool touch, double smoothing, double time) {
   const InstrumentPose pose = poseIn(mScene.view, mOptions.pose);
   Hands hands;
   const auto set = [&](const HandPoints& raw, Role role) {
-    Hand& hand = role == Role::Pitch ? hands.pitch : hands.volume;
-    hand.present = true;
-    hand.points = (role == Role::Pitch ? mPitchSmoother : mVolumeSmoother).apply(raw, smoothing, time);
-    hand.pinch = pinchOf(hand.points);
-    hand.touch = touch;
+    (role == Role::Pitch ? hands.pitch : hands.volume) = handOf(raw, role, touch, smoothing, time);
   };
   if (placed.size() == 1) {
     mLone = roleOf(placed[0], pose, mLone ? &*mLone : nullptr);
@@ -226,6 +254,7 @@ void CameraTracker::dropHands() {
   mPitchSmoother.reset();
   mVolumeSmoother.reset();
   mLone.reset();
+  mBodyHands = {};
   mScene.hands = {};
 }
 

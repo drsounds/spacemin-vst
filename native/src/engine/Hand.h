@@ -128,6 +128,8 @@ constexpr int kHeightSteps = 2;
 double heightOfStep(int n);
 /** The step a hand is level with. `before`, the one it was at, is left a little late. */
 int stepAtHeight(const Vec3& p, const InstrumentPose& pose, int before);
+/** The same for the playing hand of a whole body: `height` 0..1, its middle in front of the chest. */
+int stepOfBody(double height, int before);
 
 struct PitchReading {
   double note;

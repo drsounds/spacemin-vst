@@ -1,9 +1,11 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
-#include "../engine/Hand.h"
+#include "../engine/Body.h"
 #include "Picture.h"
 
 namespace spacemin {
@@ -24,6 +26,11 @@ public:
 
   /** The hands in the next picture of the film. */
   std::vector<Landmarks> track(const Picture& picture);
+  /**
+   * The raised hands of a body in the next picture, its left one first. They are looked for around
+   * its wrists, where also small ones are found.
+   */
+  std::array<std::optional<Landmarks>, 2> track(const Picture& picture, const HandPlaces& places);
 
 private:
   /** A turned square in the picture, in pixels. The hand in it points up. */
@@ -32,7 +39,8 @@ private:
   };
   struct Networks;
 
-  std::vector<Region> findPalms(const Picture& picture);
+  /** Looks in a square of the picture, given in pixels by its middle and side. */
+  std::vector<Region> findPalms(const Picture& picture, double middleX, double middleY, double side);
   /** Finds the points of the hand in `region`. False when there is none. */
   bool findPoints(const Picture& picture, const Region& region, Landmarks& out);
   static Region regionAround(const Landmarks& hand, const Picture& picture);
@@ -42,6 +50,9 @@ private:
   bool mReady = false;
   std::vector<Region> mFollowed;
   int mSincePalms = 0;
+  /** The left and right hand of a body, and the one whose turn it is to be looked for. */
+  std::array<std::optional<Region>, 2> mFollowedAt;
+  int mTurn = 0;
 };
 
 }  // namespace spacemin

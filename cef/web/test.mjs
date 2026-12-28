@@ -65,38 +65,46 @@ function hum(tune, seconds) {
 }
 const media = mkdtempSync(join(tmpdir(), "spacemin-"));
 writeFileSync(join(media, "voice.wav"), hum([60, 64, 67, 64], 0.5));
-const body = readFileSync(new URL("testdata/body.jpg", import.meta.url));
-writeFileSync(join(media, "body.mjpeg"), Buffer.concat(Array(10).fill(body)));
 
-const browser = await chromium.launch({
-  args: [
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--use-fake-ui-for-media-stream",
-    "--use-fake-device-for-media-stream",
-    `--use-file-for-fake-audio-capture=${join(media, "voice.wav")}`,
-    `--use-file-for-fake-video-capture=${join(media, "body.mjpeg")}`,
-    // As in the plugin.
-    "--disable-audio-output",
-    "--autoplay-policy=no-user-gesture-required",
-  ],
-});
-const context = await browser.newContext({
-  viewport: { width: 960, height: 640 },
-  deviceScaleFactor: 2,
-  locale: "en-US",
-});
-const page = await context.newPage();
+/** A browser whose camera shows this picture. */
+const launch = (picture) => {
+  const film = join(media, `${picture}.mjpeg`);
+  const photo = readFileSync(new URL(`testdata/${picture}.jpg`, import.meta.url));
+  writeFileSync(film, Buffer.concat(Array(10).fill(photo)));
+  return chromium.launch({ args: [...ARGUMENTS, `--use-file-for-fake-video-capture=${film}`] });
+};
+const ARGUMENTS = [
+  "--use-angle=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--use-fake-ui-for-media-stream",
+  "--use-fake-device-for-media-stream",
+  `--use-file-for-fake-audio-capture=${join(media, "voice.wav")}`,
+  // As in the plugin.
+  "--disable-audio-output",
+  "--autoplay-policy=no-user-gesture-required",
+];
 const problems = [];
-page.on("pageerror", (e) => problems.push(String(e)));
-await page.addInitScript(() => {
-  window.sent = [];
-  window.cefQuery = ({ request, persistent, onSuccess }) => {
-    if (persistent) window.host = onSuccess;
-    else window.sent.push(request);
-    return 1;
-  };
-});
+/** A page with a stand-in for the plugin around it. */
+async function newPage(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 960, height: 640 },
+    deviceScaleFactor: 2,
+    locale: "en-US",
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await page.addInitScript(() => {
+    window.sent = [];
+    window.cefQuery = ({ request, persistent, onSuccess }) => {
+      if (persistent) window.host = onSuccess;
+      else window.sent.push(request);
+      return 1;
+    };
+  });
+  return page;
+}
+let browser = await launch("body");
+let page = await newPage(browser);
 const take = async () =>
   (await page.evaluate(() => window.sent.splice(0)))
     .filter((r) => r.startsWith("midi "))
@@ -303,6 +311,23 @@ await until("end to every note", async () => {
 });
 await page.waitForTimeout(500);
 assert.deepEqual(notes(await take(), 0x90), [], "and nothing starts again");
+await browser.close();
+
+// The fingers of a whole body: a raised left hand with three of them bent, too small to be found in
+// the whole picture.
+browser = await launch("finger");
+page = await newPage(browser);
+await page.goto(`http://localhost:${server.address().port}/?sw=off`);
+await page.getByRole("button", { name: "Play with camera" }).click();
+await page.getByRole("button", { name: "Turn camera off" }).waitFor();
+await load({ bodyminOn: true, bodyminStill: 60, chordsOn: true });
+midi = [];
+await until("chord from a body with a riff from its fingers", async () => {
+  midi = [...midi, ...(await take())];
+  const plays = (status) => notes(midi, 0x90).filter(([s]) => s === status).length >= 3;
+  return plays(0x90) && plays(0x92);
+}, 120);
+await shot("body-fingers");
 
 assert.deepEqual(problems, []);
 await browser.close();

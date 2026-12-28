@@ -84,7 +84,7 @@ void StageControl::Draw(IGraphics& g) {
 
   drawPicture(g);
   g.PathClipRegion(mRECT);
-  const bool bodyPlays = mScene.body.on && !mScene.hands.pitch.present;
+  const bool bodyPlays = mScene.body.on && !reaches(mScene.hands.pitch, mScene.body);
   if (bodyPlays && mScene.body.seen && on(kBodyVisible)) drawFigure(g);
   if (on(kInstrumentVisible) && !bodyPlays) {
     drawInstrument(g);
@@ -320,7 +320,7 @@ void StageControl::drawMessage(IGraphics& g) {
       }
       break;
     case CameraTracker::State::On:
-      if (hands.pitch.present || hands.volume.present) break;
+      if (reaches(hands.pitch, body) || reaches(hands.volume, body)) break;
       if (body.on) {
         if (!body.seen) text = "Nobody in the picture. Step in front of the camera.";
         else if (!body.legs) text = "Playing. Step back to get your legs in the picture too.";
@@ -336,7 +336,7 @@ void StageControl::drawMessage(IGraphics& g) {
       break;
   }
   if (*text) drawPill(g, text, 13);
-  if (body.on && body.seen && !hands.pitch.present) drawPill(g, wordFor(activityOf(body.reading)), mRECT.H() - 45);
+  if (body.on && body.seen && !reaches(hands.pitch, body)) drawPill(g, wordFor(activityOf(body.reading)), mRECT.H() - 45);
 }
 
 void StageControl::playAt(float x, float y) {

@@ -23,7 +23,7 @@ struct Transport {
 /** What the players do in front of the plugin. */
 struct Performance {
   Hands hands;
-  /** Plays while no hand does. */
+  /** Plays the note while no hand is at the instrument. */
   Body body;
   /** Whether humming can be heard, the hummed note if there is one, and whether a phrase is being taken down. */
   struct Hum {

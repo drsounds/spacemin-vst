@@ -4,4 +4,5 @@
     ffmpeg -loop 1 -i hands.jpg -t 1 -r 30 -vf scale=640:-2 -c:v libx264 -pix_fmt yuv420p hands.mp4
 
 `body.jpg` is `pose.jpg` from [the same place](https://storage.googleapis.com/mediapipe-assets/pose.jpg) (Apache License
-2.0), made smaller.
+2.0), made smaller. `body-hands.jpg` is `male_full_height_hands.jpg` from
+[there](https://storage.googleapis.com/mediapipe-assets/male_full_height_hands.jpg) (Apache License 2.0).

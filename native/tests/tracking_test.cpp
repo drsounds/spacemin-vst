@@ -98,6 +98,42 @@ TEST("the pose model finds the body MediaPipe finds", {
   }
 })
 
+TEST("the raised hand of a whole body is found, on its own side, and the lowered one is not", {
+  const Picture photo = readPhoto("body-hands.jpg");
+  CHECK(photo.width > 0);
+  PoseTracker bodies;
+  HandTracker tracker;
+  if (!tracker.ready() || !bodies.ready() || !photo.width) return;
+  BodyLandmarks body;
+  CHECK(bodies.track(photo, 0, body));
+  HandPlaces places = handPlaces(body.image, static_cast<double>(photo.width) / photo.height);
+  CHECK(places[0].raised && !places[1].raised);
+  // It is looked for in every other picture, and then followed.
+  tracker.track(photo, places);
+  for (int i = 0; i < 5; i++) {
+    const auto hands = tracker.track(photo, places);
+    CHECK(hands[0] && !hands[1]);
+    if (!hands[0]) return;
+    // The wrist, and the tips of the thumb, the index and the little finger.
+    constexpr int kPoints[] = {0, 4, 8, 20};
+    constexpr double kExpected[][2] = {{0.592, 0.402}, {0.545, 0.345}, {0.462, 0.386}, {0.500, 0.432}};
+    for (int k = 0; k < 4; k++) {
+      CHECK_NEAR(hands[0]->image[kPoints[k]].x, kExpected[k][0], 0.03);
+      CHECK_NEAR(hands[0]->image[kPoints[k]].y, kExpected[k][1], 0.03);
+    }
+  }
+  // The other hand, as if its place were higher up.
+  places[1] = places[0];
+  places[0].raised = false;
+  places[1].wristX = 0.24;
+  places[1].wristY = 0.49;
+  places[1].x = 0.2;
+  places[1].y = 0.53;
+  tracker.track(photo, places);
+  CHECK(!tracker.track(photo, places)[0]);
+  CHECK(tracker.track(photo, places)[1].has_value());
+})
+
 TEST("an empty picture has no body", {
   Picture grey;
   grey.resize(640, 360);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -29,7 +30,7 @@ struct Scene {
 };
 
 /**
- * Watches for hands, or for a whole body, on a thread of its own, from the moment the camera is turned on. The mouse can
+ * Watches for hands, or for a whole body and its raised hands, on a thread of its own, from the moment the camera is turned on. The mouse can
  * stand in for a hand; it wins over the camera.
  */
 class CameraTracker {
@@ -43,7 +44,7 @@ public:
     /** 0 = as tracked .. 1 = very smooth, and slower. */
     double smoothing = 0.35;
     PoseSettings pose{0, -55, 50, 100, false};
-    /** The whole body plays instead of the hands. */
+    /** The whole body plays the note and the volume instead of the hands. */
     bool body = false;
   };
 
@@ -74,15 +75,20 @@ public:
   bool picture(Picture& out, uint64_t& serial) const;
 
 private:
+  using SeenHands = std::array<std::optional<Landmarks>, 2>;
+
   void run();
   void watch(Camera& camera, uint64_t session);
   bool wanted(uint64_t session) const;
   void show(const std::vector<Landmarks>& found, int width, int height, double time);
-  void showBody(const BodyLandmarks* found, int width, int height, double time);
+  /** `hands`: the body's left and right one. */
+  void showBody(const BodyLandmarks* found, const SeenHands& hands, int width, int height, double time);
   /** Whether the body is to play and can. */
   bool followsBody();
   /** These need mSceneMutex. */
   void setHands(const std::vector<HandPoints>& placed, bool touch, double smoothing, double time);
+  Hand handOf(const HandPoints& raw, Role role, bool touch, double smoothing, double time);
+  void setBodyHands(const SeenHands& seen, double time);
   void dropHands();
   void dropBody();
 
@@ -110,6 +116,12 @@ private:
   /** The antenna a lone hand plays. */
   std::optional<Role> mLone;
   HandSmoother mPitchSmoother, mVolumeSmoother;
+  /** The left and right hand of a whole body, and when they were seen. */
+  struct BodyHand {
+    HandPoints points;
+    double seen;
+  };
+  std::array<std::optional<BodyHand>, 2> mBodyHands;
 
   mutable std::mutex mPictureMutex;
   Picture mPicture;
