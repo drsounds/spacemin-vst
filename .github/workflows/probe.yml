@@ -1,0 +1,30 @@
+name: Probe menus (temporary)
+on:
+  push:
+    branches: [claude/project-thread-wsxl6n]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v7
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          git clone -q --depth 1 --branch v3.8.1_build_84 --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk.git sdk
+          cmake -S probe -B b -A x64 -DSDK="$(pwd -W)/sdk" > /dev/null
+          cmake --build b --config Release --target TestHost --parallel | tail -5
+          mkdir -p r/host; cp $(find b -name TestHost.exe | head -1) r/host/
+          gh release download native-v0.1.0-build.25 -p '*.zip' -O n.zip; 7z x -y n.zip -or/native > /dev/null
+          gh release download cef-v1.0.0-build.34 -p '*.zip' -O w.zip; 7z x -y w.zip -or/web > /dev/null
+          curl -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          echo "13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c  mesa.7z" | sha256sum -c
+          7z e -y -or/host mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll > /dev/null; cp r/host/*.dll r/native/
+          find r -maxdepth 3 | head -40
+          python -m pip -q install pillow playwright
+      - shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { $_ }
+          python -X utf8 probe/probe.py r
