@@ -77,6 +77,8 @@ struct Settings {
   HeightMoves heightMoves = HeightMoves::Lead;
   /** Bent fingers of the pitch hand change single notes of the chord. */
   bool fingerChords = true;
+  /** Thumb signs, and poses of a body's arms, change the scale. */
+  bool keySigns = true;
   bool fingerMelodies = true, riffs = true;
   /** The fewest steps of the scale that riffs, fingers and the top of the chords move, 1..4. */
   int gap = 2;
@@ -105,6 +107,8 @@ struct Settings {
   BodySteps bodySteps = BodySteps::Chord;
   double stepLevel = 60;
   bool bodyPosture = true, bodyTurn = true;
+  /** The head, the elbows, the knees and leaning vary notes of the chords. */
+  bool bodyParts = true;
 
   // MIDI. Channels count from 0. The pitch hand plays the theremin and the
   // chords, the volume hand the melodies. The voice and the feet go along with the pitch hand.

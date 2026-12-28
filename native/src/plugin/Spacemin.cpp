@@ -145,7 +145,9 @@ void Spacemin::OnIdle() {
   if (!s.chordsOn && mHumming.state() != Humming::State::Off) mHumming.turnOff();
   Humming::Options humming;
   humming.sensitivity = s.humSensitivity;
-  humming.compose = {s.key, s.chordFormat, s.progression, now.tempo, now.meter, gridOf(s.melodyTiming, now.meter),
+  // In the scale that plays, which a sign may have changed.
+  const Key key{s.key.root, s.chordsOn && now.chords ? static_cast<ChordScale>(now.scale.load()) : s.key.scale};
+  humming.compose = {key, s.chordFormat, s.progression, now.tempo, now.meter, gridOf(s.melodyTiming, now.meter),
                      gridOf(s.chordTiming, now.meter), s.humSnap, s.humKey};
   mHumming.setOptions(humming);
   // The project has something new to save.

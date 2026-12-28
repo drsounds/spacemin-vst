@@ -25,15 +25,17 @@ NoteSet scaleOf(const Key& key) {
 
 }  // namespace
 
-void ChordPlayer::frame(const Beat& time, const ChordInput& input, const ChordOptions& o) {
+void ChordPlayer::frame(const Beat& time, const ChordInput& input, const ChordOptions& set) {
   const HumInput& hum = input.hum;
   if (hum.recording && !mRecording) silence();
   mRecording = hum.recording;
-  tick(time, o.meter);
+  tick(time, set.meter);
   if (hum.singing) mHumAt = mTime;
   readPitchHand(input);
   readFinger(input.finger);
   keepClock(time, input.song != nullptr);
+  if (mClock.opens(set.chordGrid)) mScale = input.scale;
+  const ChordOptions o = inScale(set);
   const bool song = followSong(input, o);
 
   // A gesture is a clearer wish than the voice.
@@ -78,6 +80,8 @@ void ChordPlayer::silence() {
   mChord.clear();
   mMoved.clear();
   mBends.clear();
+  mParts = {};
+  mScale.reset();
   sing(-1, 0);
   mLimiter.reset();
   mLive = mStruck = mSounding = false;
@@ -208,8 +212,14 @@ void ChordPlayer::playChord(const ChordOptions& o) {
     mVoicing = voiceChord(wanted, mVoicing, o.gap);
     mVoiced = wanted;
   }
-  mPlain = moveNotes(mVoicing, mChordShift, o.limits.top);
-  mShape = bendNotes(mPlain, mSounding ? mBends : Fingers{}, mBendBy, o.key, o.gap, o.limits.top);
+  const PartMoves parts = mSounding ? mParts : PartMoves{};
+  const int bass = wanted.steps[std::min(parts.bass, wanted.steps.size() - 1)];
+  mPlain = moveNotes(overBass(mVoicing, wanted.root, bass), mChordShift, o.limits.top);
+  Chord varied = mPlain;
+  for (int i = 0; i < static_cast<int>(parts.notes.size()); i++)
+    varied = varyNote(varied, std::min(1 + i, varied.size() - 1), parts.notes[i], o.key, o.limits.top);
+  // A finger goes on from where the body has moved its note.
+  mShape = bendNotes(varied, mSounding ? mBends : Fingers{}, mBendBy, o.key, o.gap, o.limits.top);
   mMoved.clear();
   for (int i = 0; i < mPlain.size(); i++)
     if (mPlain[i] != mShape[i]) mMoved.push({mPlain[i], mShape[i]});
@@ -227,6 +237,7 @@ void ChordPlayer::changeMelody(const ChordInput& input, const ChordOptions& o) {
     mLead = {true, input.note, input.noteShift};
     mBends = input.bends;
     mBendBy = input.bendBy;
+    mParts = input.parts;
   }
   const int finger = mShownFinger >= 0 ? mShownFinger : mBent;
   if (finger != mFinger || mBent >= 0) {

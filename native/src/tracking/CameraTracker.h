@@ -11,6 +11,7 @@
 
 #include "../engine/Body.h"
 #include "../engine/Hand.h"
+#include "../engine/PartsReader.h"
 #include "Camera.h"
 
 namespace spacemin {
@@ -95,6 +96,7 @@ private:
   std::unique_ptr<HandTracker> mTracker;
   std::unique_ptr<PoseTracker> mPoseTracker;
   BodyReader mReader;
+  PartsReader mPartsReader;
   std::thread mThread;
 
   mutable std::mutex mMutex;

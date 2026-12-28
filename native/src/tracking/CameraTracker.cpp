@@ -167,6 +167,7 @@ void CameraTracker::showBody(const BodyLandmarks* found, const SeenHands& hands,
   Body& body = mScene.body;
   if (!body.on) {
     mReader.reset();
+    mPartsReader.reset();
     body.on = true;
   }
   if (found && mReader.read(*found, mScene.aspect, time, body.reading)) {
@@ -176,9 +177,14 @@ void CameraTracker::showBody(const BodyLandmarks* found, const SeenHands& hands,
     // Knees and ankles.
     for (int i : {25, 26, 27, 28}) body.legs |= found->image[i].seen > 0.4;
     body.steps += body.reading.step;
+    mPartsReader.read(found->image, mScene.aspect, body.reading.posture, body.parts, body.sign);
     mScene.figure = found->image;
   } else if (time - mBodySeen > kHoldBody) {
     body.seen = false;
+    // Without a body its parts vary nothing.
+    mPartsReader.reset();
+    body.parts = {};
+    body.sign = KeySign::None;
   }
 }
 

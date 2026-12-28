@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "BeatClock.h"
 #include "Riffs.h"
@@ -28,6 +29,14 @@ struct ChordOptions {
   double chordLevel = 0.5, melodyLevel = 0.8;
 };
 
+/** Changes to the notes of the chord, besides those of the fingers. */
+struct PartMoves {
+  /** The first notes over the bass move this many places up, each to the nearest note that fits. */
+  std::array<int, 2> notes{};
+  /** The note of the chord in the bass, 0 for its root. */
+  int bass = 0;
+};
+
 struct ChordInput {
   /** Whether the pitch hand is seen at all, and whether it makes the gesture. */
   bool hand = false, gesture = false;
@@ -43,6 +52,10 @@ struct ChordInput {
   Fingers bends;
   /** How far, and which way. */
   int bendBy = 1;
+  /** What the parts of a body vary. */
+  PartMoves parts;
+  /** The scale to play in instead of the one that is set, from the next line of the grid on. */
+  std::optional<ChordScale> scale;
   /** Finger of the melody hand that plays, or -1. */
   int finger = -1;
   HumInput hum;
@@ -68,22 +81,30 @@ class ChordPlayer {
 public:
   explicit ChordPlayer(NoteOutput& out) : mOut(out), mHumVoice(out), mSongVoice(out) {}
 
-  void frame(const Beat& time, const ChordInput& input, const ChordOptions& o);
+  void frame(const Beat& time, const ChordInput& input, const ChordOptions& set);
 
   /** Asks for the next chord. */
   void advance() { mWaiting = true; }
   /** Lets go of every note. */
   void silence();
 
+  /** The options with the scale that plays now. */
+  ChordOptions inScale(ChordOptions o) const {
+    if (mScale) o.key.scale = *mScale;
+    return o;
+  }
+  /** The lowest note of the chord, 0 = C .. 11 = B; -1 before the first one. */
+  int bass() const { return mPlain.empty() ? -1 : mPlain[0] % 12; }
+
   int degree() const { return mDegree; }
-  /** The chord the gesture would bring. */
+  /** The chord the gesture would bring. This and harmony() want the options from inScale(). */
   int nextDegree(const ChordOptions& o) const;
   /** The next chord is asked for and waits for its time. */
   bool waiting() const { return mWaiting; }
   const BeatClock& clock() const { return mClock; }
-  /** The chord that sounds, with what the fingers have changed, for others to play along with. */
+  /** The chord that sounds, with what the fingers and the body have changed, for others to play along with. */
   NoteSet harmony(const ChordOptions& o) const;
-  /** A note that a finger has moved. */
+  /** A note that a finger or the body has moved. */
   struct Move {
     int from = 0, to = 0;
   };
@@ -131,6 +152,9 @@ private:
   int mChordShift = 0;
   Fingers mBends;
   int mBendBy = 1;
+  PartMoves mParts;
+  /** Takes the place of the scale that is set. */
+  std::optional<ChordScale> mScale;
   Moves mMoved;
   /** Whether the pitch hand plays now, whether it began since the last line, and what is heard. */
   bool mLive = false, mStruck = false, mSounding = false, mPlayed = false;

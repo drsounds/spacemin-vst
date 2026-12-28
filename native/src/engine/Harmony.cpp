@@ -202,6 +202,37 @@ Chord moveNotes(Chord chord, int by, int top) {
   return chord;
 }
 
+Chord overBass(Chord chord, int root, int step) {
+  chord[0] = kBassLow + mod(root + step - kBassLow, 12);
+  return chord;
+}
+
+Chord varyNote(Chord chord, int i, int by, const Key& key, int top) {
+  const auto& scale = chordScaleSteps(key.scale);
+  // The first note up to `reach` away that is no octave of another one, nor beside one, nor sharper
+  // against one than is allowed.
+  const auto next = [&](int note, int reach, bool ninths, bool sevenths) {
+    for (int n = note + 1; n <= std::min(top, note + reach); n++) {
+      bool fits = std::find(scale.begin(), scale.end(), mod(n - key.root, 12)) != scale.end();
+      for (int j = 0; j < chord.size(); j++) {
+        if (j == i) continue;
+        const int above = mod(n - chord[j], 12);
+        fits &= above != 0 && std::abs(n - chord[j]) != 1 && (ninths || above != 1) && (sevenths || above != 11);
+      }
+      if (fits) return n;
+    }
+    return -1;
+  };
+  for (; by > 0; by--) {
+    // Sharper sounds, the major seventh and then the minor ninth, are only for crowded chords.
+    int note = next(chord[i], 7, false, false);
+    if (note < 0) note = next(chord[i], 12, false, true);
+    if (note < 0) note = next(chord[i], 16, true, true);
+    if (note >= 0) chord[i] = note;
+  }
+  return chord;
+}
+
 Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap, int top) {
   const int way = by > 0 ? 1 : -1;
   for (int i = 1; i < chord.size(); i++) {
