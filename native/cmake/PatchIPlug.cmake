@@ -45,5 +45,5 @@ spacemin_replace(CLAP/IPlugCLAP.cpp
 # mouse, and then letting go of the button picks an entry: the menu is gone before it is seen.
 spacemin_replace(../IGraphics/Platforms/IGraphicsWin.cpp
   "if (TrackPopupMenu(hMenu, TPM_LEFTALIGN, cPos.x, cPos.y, 0, mPlugWnd, 0))"
-  "TPMPARAMS around{sizeof(TPMPARAMS), {cPos.x, cPos.y - static_cast<LONG>(bounds.H() * scale), cPos.x + static_cast<LONG>(bounds.W() * scale), cPos.y}}\\;
+  "TPMPARAMS around{sizeof(TPMPARAMS), {cPos.x, cPos.y - static_cast<LONG>(bounds.H() * scale), cPos.x + static_cast<LONG>(bounds.W() * scale), cPos.y}};
     if (TrackPopupMenuEx(hMenu, TPM_LEFTALIGN | TPM_VERTICAL, cPos.x, cPos.y, mPlugWnd, &around))")

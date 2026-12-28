@@ -15,7 +15,7 @@ H = user.GetSystemMetrics(1); print('screen', H)
 for room in (150, 70, 40, 25, 10):
     c = wintypes.POINT(0, 0); user.ClientToScreen(v, ctypes.byref(c)); s = wintypes.RECT(); user.GetClientRect(v, ctypes.byref(s)); k = s.right / WIDTH
     top = rect(win)[1]; want = H - room - 128 * k
-    user.SetWindowPos(win, None, 0, int(top + want - c.y), 0, 0, 5); time.sleep(.4); user.ClientToScreen(v, ctypes.byref(c))
+    user.SetWindowPos(win, None, 0, int(top + want - c.y), 0, 0, 5); time.sleep(.4); c = wintypes.POINT(0, 0); user.ClientToScreen(v, ctypes.byref(c))
     y = int(c.y + 115 * k); user.SetCursorPos(int(c.x + 1000 * k), y); time.sleep(.2)
     user.mouse_event(2, 0, 0, 0, 0); time.sleep(.15); a = menu(); a = a and rect(a)
     user.mouse_event(4, 0, 0, 0, 0); time.sleep(.5); b = menu()
