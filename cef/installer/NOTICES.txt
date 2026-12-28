@@ -9,8 +9,10 @@ MediaPipe and its hand and pose landmark models  https://github.com/google-ai-ed
 Basic Pitch and its model https://github.com/spotify/basic-pitch-ts (Apache 2.0)
 TensorFlow.js             https://github.com/tensorflow/tfjs        (Apache 2.0)
 Thereminen                https://github.com/drsounds/thereminen
+Bungalow Sans, the letters, based on Figtree  https://github.com/erikdkennedy/figtree (SIL Open Font License 1.1)
 
-The full texts of the first five are in this folder. Chromium's own list of everything in it is at
+The full texts of the first five, of the Apache License 2.0 and of the font's license are in this
+folder. Chromium's own list of everything in it is at
 chrome://credits in Chrome or Chromium.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
