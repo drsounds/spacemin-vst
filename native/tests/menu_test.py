@@ -23,7 +23,7 @@ Each = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 WIDTH = 1100
 VALUES = 1000
 TUNING, MIDI = (878, 33), (960, 67)
-SCALE, GLIDE, HEIGHT_PLAYS = 171, 255, 367
+SCALE, GLIDE, HEIGHT_PLAYS = 171, 255, 395
 
 
 def windows(parent=None):
@@ -142,7 +142,7 @@ def test(app):
 
     # Where there is no room for the menu below the setting.
     press(inside, MIDI)
-    low = user.GetSystemMetrics(1) - 480
+    low = user.GetSystemMetrics(1) - 510
     user.SetWindowPos(window, None, 0, low, 0, 0, 1 | 4)
     time.sleep(0.5)
     choose(inside, "Left hand's height, low on the screen", (VALUES, HEIGHT_PLAYS))
