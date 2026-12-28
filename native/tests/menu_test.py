@@ -117,10 +117,6 @@ def test(app):
         return mine
 
     def view():
-        # Without a sound card it begins with a message about that.
-        for window, kind, _ in our_windows():
-            if kind == "#32770" and not any(title == "IPlug" for *_, title in windows(window)):
-                user.PostMessageW(window, 0x111, 1, 0)  # OK
         for window, *_ in our_windows():
             for child, _, title in windows(window):
                 if title == "IPlug":
@@ -149,7 +145,8 @@ def test(app):
     choose(inside, "Left hand's height, low on the screen", (VALUES, HEIGHT_PLAYS))
 
 
-program = subprocess.Popen([sys.argv[1]])
+# Without sound and MIDI ports: the machine may have no sound card, and the app would ask about it.
+program = subprocess.Popen([sys.argv[1], "--no-io"])
 try:
     test(program)
     print("Settings open and take what is picked")
