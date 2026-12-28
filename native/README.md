@@ -92,6 +92,23 @@ The next one goes from major to Lydian and Mixolydian, and from minor to harmoni
 Dorian and Phrygian. The scale lasts until **Chord scale** is changed or the chords are switched off, and
 the chord card shows it. The setting itself stays as it was. **Signs change the scale** turns this off.
 
+### The left hand changes the harmony
+
+Turn on **Left hand changes harmony** under **FINGERS**, with **Play chords** on, and the hand by the loop
+changes the key, the scale and the type of chord while you play. You choose which part of it does what:
+
+| Setting | What it does | From the start |
+| --- | --- | --- |
+| **Left hand up and down** | Raise or lower the open hand, one step for every 6 cm: key, chord scale, chord type or nothing | Key |
+| **Left index finger** | Each bend is one step: next or previous key, scale or chord type. Or it plays melodies as usual | Next chord type |
+| **Left middle finger** | The same | Next scale |
+| **Left ring finger**, **Left little finger** | The same | Melodies |
+
+The hand counts from where it first rests, so putting it up or taking it away changes nothing. Close it to
+move it without changing anything. Changes come when chords may change, last until you set something else
+or switch the chords off, and show on the chord card. The settings themselves stay as they were. While the
+height of the hand is used for this, it doesn't set the volume. With **Left-handed** on it is the right hand.
+
 ### Humming
 
 Press **Turn microphone on** and hum. Your voice picks chords that hold its note and plays along as a

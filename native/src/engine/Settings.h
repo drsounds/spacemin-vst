@@ -3,6 +3,7 @@
 #include "BeatClock.h"
 #include "Hand.h"
 #include "Harmony.h"
+#include "Steering.h"
 #include "Voices.h"
 
 namespace spacemin {
@@ -79,6 +80,11 @@ struct Settings {
   bool fingerChords = true;
   /** Thumb signs, and poses of a body's arms, change the scale. */
   bool keySigns = true;
+  /** The volume hand changes the key, the scale and the type of chord: raised or lowered, and with each finger. */
+  bool steer = false;
+  HandSteer handSteer = HandSteer::Key;
+  std::array<FingerSteer, kFingers> fingerSteer{FingerSteer::NextFormat, FingerSteer::NextScale, FingerSteer::Melody,
+                                                FingerSteer::Melody};
   bool fingerMelodies = true, riffs = true;
   /** The fewest steps of the scale that riffs, fingers and the top of the chords move, 1..4. */
   int gap = 2;
@@ -119,6 +125,9 @@ struct Settings {
   Controller volumeController = Controller::Expression;
   Controller pinchPitch = Controller::None, pinchVolume = Controller::ModWheel, tiltPitch = Controller::None;
   double gestureAmount = 100;
+
+  /** The height of the volume hand sets the volume, and nothing else. */
+  bool volumeByHand() const { return !(chordsOn && (fingerMelodies || (steer && handSteer != HandSteer::Nothing))); }
 };
 
 }  // namespace spacemin

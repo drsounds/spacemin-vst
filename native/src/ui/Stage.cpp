@@ -251,7 +251,7 @@ void StageControl::drawBeams(IGraphics& g) {
     const double y = std::clamp(hand.y, mPose.y + kPitchRod.bottom * mPose.scale, mPose.y + kPitchRod.top * mPose.scale);
     line(g, project(hand), project({mPose.x + kPitchRod.x * mPose.scale * side, y, mPose.z}), faded(kPitchColor, 0.2 + mGain * 0.7), 2);
   }
-  if (mScene.hands.volume.present && !(on(kChordsOn) && on(kFingerMelodies)))
+  if (mScene.hands.volume.present && readSettings(mPlugin).volumeByHand())
     line(g, project(palmPoint(mScene.hands.volume.points)), onInstrument({kVolumeLoop.x, kVolumeLoop.y, 0}),
          faded(kVolumeColor, 0.45), 2);
 }
@@ -427,11 +427,12 @@ void ChordControl::Draw(IGraphics& g) {
   }
   const NowPlaying& now = mPlugin.engine().now();
   const Settings s = readSettings(mPlugin);
-  // A sign may have changed the scale that is set.
-  const Key key{s.key.root, static_cast<ChordScale>(now.scale.load())};
+  // A hand may have changed the harmony that is set.
+  const auto format = static_cast<ChordFormat>(now.format.load());
+  const Key key{now.root, static_cast<ChordScale>(now.scale.load())};
   const std::string scale = std::string(pitchName(key.root)) + " " + mPlugin.GetParam(kChordsScale)->GetDisplayText(now.scale);
   g.DrawText(letters(16, faded(kCream, 0.72), EAlign::Far), scale.c_str(), mRECT.GetFromTop(26).GetPadded(-14, -4, -14, 0));
-  const auto name = [&](int degree) { return chordName(degree, key, s.chordFormat); };
+  const auto name = [&](int degree) { return chordName(degree, key, format); };
   std::string current = name(now.degree);
   if (const int bass = now.bass; bass >= 0 && bass != chordRoot(now.degree, key)) current += std::string("/") + pitchName(bass);
   const std::string next = name(now.nextDegree);

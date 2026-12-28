@@ -118,10 +118,13 @@ void Engine::step(const Beat& time, const Performance& performance, const Instru
     mGesture = false;
     mHeight = 0;
     mSigns.reset();
-    mScale.reset();
+    mSteps.reset();
+    mDial.reset();
+    mMelody = -1;
+    mSteered = mSet;
   }
-  // What plays along keeps to the scale that is heard.
-  if (s.chordsOn) options = mChords.inScale(options);
+  // What plays along keeps to the harmony that is heard.
+  if (s.chordsOn) options = mChords.asSteered(options);
 
   const LeadRules rules = leadRules(s, options);
   playLead(time.seconds, reading, s, rules);
@@ -131,7 +134,9 @@ void Engine::step(const Beat& time, const Performance& performance, const Instru
   mNow.chords = s.chordsOn;
   mNow.degree = mChords.degree();
   mNow.nextDegree = mChords.nextDegree(options);
+  mNow.root = options.key.root;
   mNow.scale = static_cast<int>(options.key.scale);
+  mNow.format = static_cast<int>(options.format);
   mNow.bass = mChords.bass();
   mNow.waiting = mChords.waiting();
   const bool timed = s.chordsOn && mChords.clock().running() && options.chordGrid + options.melodyGrid > 0;
@@ -151,7 +156,7 @@ Engine::Reading Engine::readTheremin(double seconds, const Performance& performa
   const Hands& hands = performance.hands;
   const double depth = s.depthInfluence / 100;
   double volume = 1;
-  if (!s.chordsOn || !s.fingerMelodies) {
+  if (s.volumeByHand()) {
     if (reaches(hands.volume, performance.body))
       volume = mHeldVolume = readVolume(volumeDistance(palmPoint(hands.volume.points), pose, depth), s.volumeReach / 100);
     else if (s.noVolumeHand == NoVolumeHand::Hold) volume = mHeldVolume;
@@ -202,7 +207,13 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
   input.hand = hand.present || bodyPlays;
   input.gesture = mGesture;
   input.touch = hand.touch;
-  input.scale = readSigns(time.seconds, shown, s);
+  mTime += time.seconds;
+  keepSteered(s);
+  const int melody = readVolumeHand(hands.volume, pose, s);
+  if (s.fingerMelodies) input.finger = melody;
+  if (const KeySign sign = mSigns.read(shown, mTime); sign != KeySign::None)
+    mSteered.key.scale = scaleAfter(sign, mSteered.key.scale);
+  input.steered = mSteered;
   input.reach = reading.reach;
   input.note = reading.note;
   // The height of a body's hand is its note already.
@@ -226,9 +237,6 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
   } else {
     mChordFingers.reset();
   }
-  if (!s.fingerMelodies || !hands.volume.present) mFingers.reset();
-  else if (hands.volume.touch) input.finger = touchedFinger(hands.volume.points, pose);
-  else input.finger = mFingers.read(hands.volume.points);
   const Performance::Hum& hum = performance.hum;
   input.hum.on = hum.on;
   input.hum.singing = hum.on && hum.singing;
@@ -248,14 +256,47 @@ void Engine::playChords(const Beat& time, const Performance& performance, const 
   mChords.frame(time, input, options);
 }
 
-/** The scale the signs have chosen, until another one is set. */
-std::optional<ChordScale> Engine::readSigns(double seconds, KeySign shown, const Settings& s) {
-  mTime += seconds;
-  if (s.key.scale != mSetScale || !s.keySigns) mScale.reset();
-  mSetScale = s.key.scale;
-  const KeySign sign = mSigns.read(shown, mTime);
-  if (sign != KeySign::None) mScale = scaleAfter(sign, mScale.value_or(s.key.scale));
-  return mScale;
+/** Goes back to what is set, for each part that is set anew. */
+void Engine::keepSteered(const Settings& s) {
+  const bool stopped = mSteering && !s.steer;
+  if (stopped || s.key.root != mSet.key.root) mSteered.key.root = s.key.root;
+  if (stopped || s.key.scale != mSet.key.scale || !(s.keySigns || s.steer)) mSteered.key.scale = s.key.scale;
+  if (stopped || s.chordFormat != mSet.format) mSteered.format = s.chordFormat;
+  mSet = {s.key, s.chordFormat};
+  mSteering = s.steer;
+}
+
+int Engine::readVolumeHand(const Hand& hand, const InstrumentPose& pose, const Settings& s) {
+  const bool seen = hand.present && !hand.touch;
+  // The mouse has no other fingers: its height picks the one it stands for.
+  int latest = -1;
+  if (seen) latest = mFingers.read(hand.points);
+  else mFingers.reset();
+  if (hand.present && hand.touch) latest = touchedFinger(hand.points, pose);
+  else mSteps.lift();
+
+  const auto steers = [&](int finger) { return s.steer && finger >= 0 && s.fingerSteer[finger] != FingerSteer::Melody; };
+  // A finger that changes the harmony leaves the melody of another one alone.
+  if (!steers(latest)) {
+    mMelody = latest;
+  } else if (mMelody >= 0) {
+    bool held = false;
+    for (int i = 0; i < mFingers.held(); i++) held |= mFingers.heldAt(i) == mMelody;
+    if (!held) mMelody = -1;
+  }
+
+  if (!s.steer) {
+    mSteps.reset();
+    mDial.reset();
+  } else if (hand.present) {
+    const int finger = seen ? mSteps.read(hand.points, mFingers, mTime) : mSteps.touch(latest);
+    if (steers(finger)) mSteered = steer(mSteered, s.fingerSteer[finger]);
+    // A closed hand can be moved without turning anything.
+    if (seen && isFist(hand.points)) mDial.reset();
+    else if (seen && s.handSteer != HandSteer::Nothing)
+      mSteered = steer(mSteered, s.handSteer, mDial.read(palmPoint(hand.points).y, mTime));
+  }
+  return mMelody;
 }
 
 void Engine::playLead(double seconds, const Reading& reading, const Settings& s, const LeadRules& rules) {
@@ -324,8 +365,8 @@ void Engine::setLeadNote(int note, double level) {
 
 void Engine::playSteps(const Body& body, const Settings& s, const NoteSet& notes) {
   if (mFoot >= 0 && (!body.on || mBody.lifts())) liftFoot();
-  if (body.steps == mSteps) return;
-  mSteps = body.steps;
+  if (body.steps == mFootsteps) return;
+  mFootsteps = body.steps;
   if (!body.on || s.bodySteps == BodySteps::Nothing) return;
   if (s.bodySteps == BodySteps::Chord && s.chordsOn) return mChords.advance();
   if (s.stepLevel <= 0) return;
@@ -365,7 +406,7 @@ void Engine::sendControllers(double seconds, const Performance& performance, con
   // The volume hand steers its own port too, so it can turn up something else. Not while its fingers
   // play: they would be turned down with it.
   const bool bodyPlays = performance.body.on && !reading.hand;
-  if (!(s.chordsOn && s.fingerMelodies) && !(bodyPlays && !reaches(hands.volume, performance.body))) set(other, s.volumeController, reading.volume);
+  if (s.volumeByHand() && !(bodyPlays && !reaches(hands.volume, performance.body))) set(other, s.volumeController, reading.volume);
   // A body that turns away sounds darker, and is bright again once hands play instead.
   if (s.bodyTurn && bodyPlays) mMuffled = true;
   if (mMuffled) set(pitchHand, Controller::Brightness, kBright * (1 - kMuffle * reading.muffled));
