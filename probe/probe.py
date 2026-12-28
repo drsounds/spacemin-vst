@@ -80,17 +80,26 @@ def web():
             loc.scroll_into_view_if_needed(); time.sleep(.4); r = loc.bounding_box(); click(ox + r['x'] + r['width'] / 2, oy + r['y'] + r['height'] / 2); time.sleep(.6)
         press(page.get_by_role('button', name='Play by touch')); time.sleep(1)
         press(page.get_by_role('button', name='Settings', exact=True)); shot('web-settings')
-        n = page.locator('button[data-srow]').count(); print('rows', n, page.locator('button[data-srow]').all_inner_texts())
-        for i in range(n):
-            row = page.locator('button[data-srow]').nth(i)
-            if not row.is_visible(): continue
-            t = row.inner_text().replace('\n', ' '); press(row)
-            d = page.locator('[role=dialog][aria-modal=true]').last; radios = page.locator('[role=radio]').count(); box = page.locator('.z-\\[65\\] [role=dialog]')
-            print('ROW', t, '| sheet:', box.count(), 'radios', radios, flush=True)
-            if i < 3: shot(f'web-row{i}')
-            if radios:
-                press(page.locator('[role=radio]').nth(1)); print('   chosen; sheet left:', box.count(), 'now', row.inner_text().replace('\n', ' '))
-            elif box.count(): escape(); print('   closed; left:', box.count())
+        rows = page.locator('button[data-srow]:visible'); sheet = page.locator('.fixed [role=dialog][aria-label]')
+        done = 0
+        for group in ['CAMERA & HANDS', 'TUNING', 'CHORDS']:
+            press(page.get_by_text(group, exact=False).first)
+            n = rows.count(); print(group, n, flush=True)
+            for i in range(n):
+                row = rows.nth(i); t = row.inner_text().replace('\n', ' '); press(row); radios = page.locator('[role=radio]:visible').count()
+                sliders = page.locator('.z-\\[65\\] input[type=range]').count()
+                print('ROW', t, '| choices', radios, 'sliders', sliders, flush=True)
+                if radios > 1:
+                    if done < 2: shot(f'web-choice{done}')
+                    done += 1
+                    press(page.locator('[role=radio]:visible').nth(1)); print('   chosen; choices left', page.locator('[role=radio]:visible').count(), 'now', rows.nth(i).inner_text().replace('\n', ' '), flush=True)
+                else: escape()
+                if done >= 4 * (['CAMERA & HANDS', 'TUNING', 'CHORDS'].index(group) + 1): break
+            shot('web-' + group[:4]); page.get_by_role('button', name='Settings', exact=False).all_inner_texts()
+            for q in page.get_by_role('button').all():
+                l = q.get_attribute('aria-label')
+                if q.is_visible() and l and 'back' in l.lower(): press(q); break
+            else: print('no back button', [q.get_attribute('aria-label') for q in page.get_by_role('button').all()][:20])
         print('native selects in page:', page.locator('select').count())
     p.kill()
 print('screen', u.GetSystemMetrics(0), u.GetSystemMetrics(1))
@@ -103,4 +112,4 @@ def a():
 def c():
     p = subprocess.Popen([os.path.join(root, 'native', 'Spacemin.exe')], env=env); time.sleep(6); print(windows())
     h = next(x[0] for x in windows() if 'Spacemin' in x[2]); native('app', h); p.kill()
-step(a); step(c); step(web)
+step(web)

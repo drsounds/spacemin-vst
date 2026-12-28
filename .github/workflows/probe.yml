@@ -27,4 +27,8 @@ jobs:
       - shell: pwsh
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { $_ }
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          python -X utf8 native/tests/menu_test.py r/native/Spacemin.exe
+          "the released app: exit code $LASTEXITCODE"
           python -X utf8 probe/probe.py r
+          exit 0
