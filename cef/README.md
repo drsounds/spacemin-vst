@@ -39,7 +39,8 @@ Each hand has a MIDI output of its own, and can play its own instrument:
 Fingers, voice and body, all under *Settings*:
 
 - *Chords*: bending a finger of the hand by the rod changes its own note of the chord. Each finger of
-  the other hand plays its own type of riff, and the step gap sets how far notes leap.
+  the other hand plays its own type of riff, and the step gap sets how far notes leap. *Widest leap* and
+  *Note ceiling* keep them, and the theremin, from jumping to far, shrill octaves.
 - *Humming* needs *Play chords*. Your voice picks chords and plays a melody, on the beat and in the
   key. The red dot takes down a whole phrase, which becomes a looping song with chords, kept in the
   DAW's project. Wear headphones: the microphone also hears what the DAW plays through speakers.

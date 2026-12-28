@@ -80,6 +80,8 @@ struct Settings {
   bool fingerMelodies = true, riffs = true;
   /** The fewest steps of the scale that riffs, fingers and the top of the chords move, 1..4. */
   int gap = 2;
+  /** For the theremin, the chords and the melodies while chords play. */
+  NoteLimits limits;
   double melodyLevel = 80;
   bool hostSync = true;
   double tempo = 80;

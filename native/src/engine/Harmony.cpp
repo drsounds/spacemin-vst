@@ -31,15 +31,15 @@ const Few<int, 5> kMoves[7] = {
   {3, 4, 5, 1, 2}, {4, 6, 3}, {5, 3, 1}, {4, 0, 1}, {0, 5, 3}, {3, 1, 4, 2}, {0, 2, 5},
 };
 
-/** The nearest note above (`way` 1) or below (-1), at least `least` away, that fits the others; or `note`. */
-int nearestFit(int note, const Chord& others, int way, const Key& key, int least) {
+/** The nearest note above (`way` 1) or below (-1), at least `least` away and up to `top`, that fits the others; or `note`. */
+int nearestFit(int note, const Chord& others, int way, const Key& key, int top, int least) {
   const auto& scale = chordScaleSteps(key.scale);
   for (int d = least; d <= least + kBendLimit; d++) {
     const int n = note + way * d;
     // The same note twice is no change, and a semitone (or a ninth of one) under another rubs.
     const bool fits = std::all_of(others.begin(), others.end(), [n](int o) { return std::abs(n - o) % 12 > 1; });
     const bool inScale = std::find(scale.begin(), scale.end(), mod(n - key.root, 12)) != scale.end();
-    if (n > others[0] && inScale && fits) return n;
+    if (n > others[0] && n <= top && inScale && fits) return n;
   }
   return note;
 }
@@ -190,16 +190,19 @@ Chord voiceChord(const NoteSet& chord, const Chord& before, int gap) {
   return out;
 }
 
-Chord moveNotes(Chord chord, int by) {
+Chord moveNotes(Chord chord, int by, int top) {
   if (chord.size() < 2) return chord;
   for (int i = 0; i < std::abs(by); i++) {
-    if (by > 0) chord.push(chord.remove(1) + 12);
-    else if (chord.back() - 12 > chord[0]) chord.insert(1, chord.remove(chord.size() - 1) - 12);
+    if (by > 0) {
+      if (chord[1] + 12 <= top) chord.push(chord.remove(1) + 12);
+    } else if (chord.back() - 12 > chord[0]) {
+      chord.insert(1, chord.remove(chord.size() - 1) - 12);
+    }
   }
   return chord;
 }
 
-Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap) {
+Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int gap, int top) {
   const int way = by > 0 ? 1 : -1;
   for (int i = 1; i < chord.size(); i++) {
     // With fewer notes than fingers, the last fingers share the top note.
@@ -210,8 +213,8 @@ Chord bendNotes(Chord chord, const Fingers& fingers, int by, const Key& key, int
     others.remove(i);
     for (int n = 0; n < std::abs(by); n++) {
       const int from = chord[i];
-      chord[i] = nearestFit(from, others, way, key, n == 0 ? gapSemitones(gap) : 1);
-      if (chord[i] == from) chord[i] = nearestFit(from, others, way, key, 1);
+      chord[i] = nearestFit(from, others, way, key, top, n == 0 ? gapSemitones(gap) : 1);
+      if (chord[i] == from) chord[i] = nearestFit(from, others, way, key, top, 1);
     }
   }
   return chord;

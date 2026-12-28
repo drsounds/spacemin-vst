@@ -74,6 +74,8 @@ With **Play chords** on, under **FINGERS**:
   fits: up, or down when the hand is low on the rod.
 - Each finger of the other hand plays its own type of riff: arpeggio, leaps, octaves or cascade.
 - **Step gap** is how far notes move at least, in steps of the scale.
+- **Widest leap** and **Note ceiling** keep the riffs, and the theremin over the chords, from jumping to
+  far, shrill octaves. A note that would is played in a closer octave. Humming has its own octave.
 
 ### Humming
 

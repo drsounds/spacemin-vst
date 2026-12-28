@@ -10,6 +10,7 @@ import { getSettings, patchSettings, pickSlice, type SettingsSnapshot } from "@/
 import type { AppRuntime, FrameContext, SceneAppContext } from "@/core/apps/types";
 import type { KeyBus, KeySource } from "@/core/performance/KeyBus";
 import { hzToMidi, stepInScale } from "@/core/performance/music";
+import { NoteLimiter } from "@/core/performance/NoteLimiter";
 import type { HandRole, ModTarget } from "@/core/performance/types";
 import { gridOf, METERS } from "@/apps/chords/BeatClock";
 import { flushMidi, hostClock, queueMidi, subscribeHost } from "./hostLink";
@@ -77,6 +78,8 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
   private readonly stops: (() => void)[];
   /** The scale note under the pitch hand, before chords move it. */
   private under: number | null = null;
+  /** Keeps the note near the one before while chords play. */
+  private readonly limiter = new NoteLimiter();
   /** Where a body that turned away has darkened the sound. */
   private darkened: number | null = null;
 
@@ -124,14 +127,17 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
     const notes = notesOf({ ...tuning, notes: harmony?.notes });
     const level = harmony?.leadSilent ? 0 : perf.reach;
     this.under = level > 0 ? settle(harmony?.handNote ?? perf.handNote, this.under, notes) : null;
+    let note = 0;
+    if (this.under !== null) {
+      note = stepInScale(this.under, notes.steps, notes.root, harmony?.shift ?? 0);
+      if (harmony) note = this.limiter.place(note, harmony.limits);
+    }
+    if (!harmony) this.limiter.reset();
     this.lead.update(
       time,
       {
         level,
-        note:
-          this.under === null
-            ? 0
-            : stepInScale(this.under, notes.steps, notes.root, harmony?.shift ?? 0),
+        note,
         pitch: hzToMidi(perf.hz),
       },
       {
@@ -160,6 +166,7 @@ export class MidiOutRuntime implements AppRuntime<MidiOutSettings> {
   private release() {
     this.lead.stop();
     this.under = null;
+    this.limiter.reset();
     this.keys.clear();
   }
 

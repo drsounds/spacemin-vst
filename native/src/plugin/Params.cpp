@@ -10,6 +10,9 @@ namespace {
 /** Where the two ends of the range begin; the parameters count from there. */
 constexpr int kLowestLow = 24, kLowestHigh = 36;
 
+/** The widest leaps to choose from, in octaves; 0 is any. */
+constexpr int kLeaps[] = {1, 2, 0};
+
 /** The second voices to choose from, in steps of the scale. */
 constexpr int kIntervals[] = {0, 2, 4, 5, 7, -2, -5};
 
@@ -98,6 +101,8 @@ void defineParams(IPluginBase& plugin) {
   percent(kMelodyLevel, "Melody velocity", s.melodyLevel);
   toggle(kFingerChords, "Fingers change chords", s.fingerChords);
   plugin.GetParam(kGap)->InitInt("Step gap", s.gap, 1, 4, "", 0, group);
+  choice(kLeap, "Widest leap", 0, {"an octave", "two octaves", "any"});
+  note(kNoteCeiling, "Note ceiling", s.limits.top, kChordTop, 108);
 
   group = "Humming";
   choice(kHumRole, "Humming plays", s.humRole, {"chords and melody", "chords", "melody"});
@@ -177,6 +182,12 @@ const char* helpFor(int param) {
     case kGap:
       return "How far notes move at least: from one note of a riff to the next, when a finger changes the chord, and on top "
              "of each new chord. 1 is any step of the scale, 2 a third, 3 a fourth and 4 a fifth.";
+    case kLeap:
+      return "How far the theremin and the melodies leap at most while chords play. A note further away is played in a "
+             "closer octave, so it still fits the chord.";
+    case kNoteCeiling:
+      return "The highest note of the theremin, the chords and the melodies while chords play. Shriller ones are played an "
+             "octave or more lower.";
     case kHumRole:
       return "Hum, and your voice joins in: its pitch picks chords that hold the note, and plays along as a melody. Both "
              "keep to the beat and the key under Chords. The sound never leaves this computer.";
@@ -252,6 +263,8 @@ Settings readSettings(const IPluginBase& plugin) {
   s.melodyLevel = value(kMelodyLevel);
   s.fingerChords = on(kFingerChords);
   s.gap = whole(kGap);
+  s.limits.leap = kLeaps[whole(kLeap)];
+  s.limits.top = kChordTop + whole(kNoteCeiling);
 
   choose(kHumRole, s.humRole);
   choose(kHumSnap, s.humSnap);

@@ -8,7 +8,7 @@ namespace {
 std::array<int, kRiffLength> placesOf(Riff riff, int n) {
   switch (riff) {
     case Riff::Leaps: return {1, 3, 0, 2, 4, 1, 5, 3};
-    case Riff::Octaves: return {0, n, 2, 2 + n, 1, 1 + n, 2, n};
+    case Riff::Octaves: return {0, n, 2, 2 + n, 1 + n, 1, 2, n};
     case Riff::Cascade: return {5, 3, 4, 2, 3, 1, 2, 0};
     default: return {0, 1, 2, 3, 4, 3, 2, 1};
   }

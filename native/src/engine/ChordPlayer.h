@@ -16,6 +16,8 @@ struct ChordOptions {
   bool riffs = true;
   /** The fewest steps of the scale between notes in a row, 1..4: see gapSemitones. */
   int gap = 1;
+  /** For the chords and the melodies. */
+  NoteLimits limits;
   /** Beats in a bar. */
   int meter = 4;
   /** Beats between the moments where the chord can change; 0 = at any time. */
@@ -134,10 +136,13 @@ private:
   bool mLive = false, mStruck = false, mSounding = false, mPlayed = false;
 
   int mMelody = -1;
+  NoteLimiter mLimiter;
   /** The finger as last seen, the latest one bent since the last line, and the one heard. */
   int mShownFinger = -1, mBent = -1, mFinger = -1;
   /** The beat the riff counts from. */
   double mRiffFrom = 0;
+  /** How many notes into it the riff is. */
+  int mRiffAt = 0;
 
   bool mHadHand = false;
   /** The gesture as last seen, and since when. */

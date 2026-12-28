@@ -91,4 +91,31 @@ double correctPitch(double note, const NoteSet& notes, double strength);
 /** The note `by` notes of the set above (or below) `note`, which is one of them. */
 int stepInSet(int note, const NoteSet& notes, int by);
 
+/** How high notes go, and how far apart two in a row may be. */
+struct NoteLimits {
+  /** The highest note. */
+  int top = 91;
+  /** Octaves from one note to the next at most; 0 for any. */
+  int leap = 1;
+};
+
+/**
+ * Keeps the notes of one voice from leaping far and from getting shrill. A note that would is played
+ * in another octave, so it is still in harmony.
+ */
+class NoteLimiter {
+public:
+  /**
+   * The note to play for `note`, whole octaves away from it. While the same note is asked for it
+   * stays where it is, or a hand that keeps still would climb.
+   */
+  int place(int note, const NoteLimits& limits);
+  /** The next note may be anywhere under the top. */
+  void reset() { mPlaying = false; }
+
+private:
+  bool mPlaying = false;
+  int mAsked = 0, mPlayed = 0;
+};
+
 }  // namespace spacemin
