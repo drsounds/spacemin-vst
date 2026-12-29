@@ -5,6 +5,9 @@ Spacemin contains work by others. Their licences are in this folder.
   NanoSVG         part of iPlug2's drawing (zlib licence)
   RtAudio, RtMidi sound of the app, and MIDI ports (MIT-style licence, the same for both)
   VST 3 SDK       (MIT licence) VST is a registered trademark of Steinberg Media Technologies GmbH.
+  ASIO SDK        only in the app, Spacemin.exe (GNU General Public License, version 3, which it can be used
+                  under instead of Steinberg's own licence). Changed a little by native/cmake/ReplaceAsio.cmake
+                  in the source code. ASIO is a trademark and software of Steinberg Media Technologies GmbH.
   CLAP            and its helpers (MIT licence)
   ncnn            runs the models (BSD 3-Clause licence)
   MediaPipe       the hand and body models: the networks of Google's "hand_landmarker.task" (float16)

@@ -6,13 +6,16 @@ CLAP and CLAP helpers     https://github.com/free-audio/clap        (MIT)
 Chromium Embedded Framework  https://github.com/chromiumembedded/cef (BSD)
 Chromium                  https://www.chromium.org                  (BSD, and others)
 MediaPipe and its hand and pose landmark models  https://github.com/google-ai-edge/mediapipe (Apache 2.0)
-Basic Pitch and its model https://github.com/spotify/basic-pitch-ts (Apache 2.0)
+Basic Pitch and its model, Copyright 2022 Spotify AB  https://github.com/spotify/basic-pitch-ts (Apache 2.0)
 TensorFlow.js             https://github.com/tensorflow/tfjs        (Apache 2.0)
-Thereminen                https://github.com/drsounds/thereminen
+Thereminen                https://github.com/drsounds/thereminen    (GPL 3)
+React, three.js, Lucide, TanStack, i18next and the other packages in the web app  (MIT, ISC, Apache 2.0)
 Bungalow Sans, the letters, based on Figtree  https://github.com/erikdkennedy/figtree (SIL Open Font License 1.1)
 
-The full texts of the first five, of the Apache License 2.0 and of the font's license are in this
-folder. Chromium's own list of everything in it is at
-chrome://credits in Chrome or Chromium.
+The full texts are in this folder. "Web app.txt" has those of the web app and all the packages in it,
+also shown in the plugin under Settings, General. "Chromium.html" is Chromium's own list of everything
+in it, FFmpeg (LGPL 2.1) among it, with all the licenses: open it in a browser. Chromium's source code is
+at https://chromium.googlesource.com/chromium/src and that of CEF at https://github.com/chromiumembedded/cef;
+"Versions.txt" says which versions these are.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

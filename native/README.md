@@ -172,6 +172,7 @@ a film and `SPACEMIN_HUM` a sound to use instead, see `src/tracking/CameraFilm.c
 - `src/tracking`: the camera, and the hand and body models.
 - `src/plugin`, `src/ui`: the iPlug2 plugin and what it draws.
 - `cmake/PatchIPlug.cmake`: gives iPlug2 its second MIDI output.
+- `cmake/ReplaceAsio.cmake`: gives the app Steinberg's ASIO SDK under the GPL instead of iPlug2's older files.
 - `models`: made from the web app's `hand_landmarker.task` and `pose_landmarker_lite.task` by
   `tools/convert_models.py`, and from its Basic Pitch by `tools/convert_basic_pitch.py`.
 - `resources/licenses`: the licences of what is built in.

@@ -119,7 +119,7 @@ jobs:
           $license = "$env:ProgramFiles\Spacemin Web\LICENSE.txt"
           $p = Start-Process $setup /S -Wait -PassThru
           if ($p.ExitCode) { throw "The installer ended with $($p.ExitCode)" }
-          foreach ($file in "$vst3\Contents\x86_64-win\SpaceminWeb.vst3", "$vst3\Contents\Resources\WebView\SpaceminWebView.exe", "$vst3\Contents\Resources\WebView\web\index.html", $clap, $license) {
+          foreach ($file in "$vst3\Contents\x86_64-win\SpaceminWeb.vst3", "$vst3\Contents\Resources\WebView\SpaceminWebView.exe", "$vst3\Contents\Resources\WebView\web\index.html", "$vst3\Contents\Resources\Licenses\Web app.txt", "$vst3\Contents\Resources\Licenses\Chromium.html", $clap, $license) {
             if (-not (Test-Path $file)) { throw "$file is missing" }
           }
           # _?= makes it wait until it has finished.

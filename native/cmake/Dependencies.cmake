@@ -65,4 +65,9 @@ if(SPACEMIN_PLUGIN OR NOT DEFINED SPACEMIN_PLUGIN)
     a107b95a7a3e2f5aed661f2774cd0d49e4e7f8e340c33819606a1101aa700a14 SOURCE_DIR ${sdks}/CLAP_SDK)
   spacemin_fetch(clap_helpers https://github.com/free-audio/clap-helpers/archive/a380c978f429103e08afc1d17e9efbf3e3c96ee2.tar.gz
     e902dd65e6b3996c656ece9dfb09e57d7cc28b118ba482cbdf61a1dbdf27abbf SOURCE_DIR ${sdks}/CLAP_HELPERS)
+  # ASIO SDK 2.3.4, for the app. iPlug2 brings files of an older one, from before Steinberg offered it
+  # under the GPL. These take their place.
+  spacemin_fetch(asio https://github.com/audiosdk/asio/archive/496a0765b8bb9c26f764f22f9a9712a937177db2.tar.gz
+    c64c3401764a85cdc7395ed258a094e18f2eadca0cd446acbf7ba2609f0b822c)
+  include(${CMAKE_CURRENT_LIST_DIR}/ReplaceAsio.cmake)
 endif()
