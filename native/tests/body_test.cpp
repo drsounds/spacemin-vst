@@ -620,4 +620,113 @@ TEST("a new scale waits for the grid like a new chord", {
   CHECK(r.engine.now().scale == static_cast<int>(ChordScale::Minor));
 })
 
+namespace {
+
+struct SteerRig : ChordRig {
+  Hand& left = performance.hands.volume;
+  /** Holds the volume hand up with these fingers bent, `height` metres higher. */
+  void hold(const std::vector<int>& bent, double height, double seconds) {
+    left = farHand(bent);
+    for (Vec3& p : left.points) p.y += height;
+    run(seconds);
+  }
+  /** Moves it evenly from one height to another. */
+  void move(double from, double to, double seconds = 0.4) {
+    for (int i = 1; i <= 24; i++) hold({}, from + (to - from) * i / 24, seconds / 24);
+  }
+  int root() { return engine.now().root; }
+  ChordScale scale() { return static_cast<ChordScale>(engine.now().scale.load()); }
+  ChordFormat format() { return static_cast<ChordFormat>(engine.now().format.load()); }
+  bool is(int root, ChordScale scale, ChordFormat format) {
+    return this->root() == root && this->scale() == scale && this->format() == format;
+  }
+};
+
+}  // namespace
+
+TEST("the volume hand changes nothing but melodies unless it is told to", {
+  SteerRig r;
+  r.hold({}, 0, 1);
+  r.hold({0}, 0.2, 1);
+  CHECK(r.is(0, ChordScale::Major, ChordFormat::Triad));
+  CHECK(!r.notes(0).empty());
+})
+
+TEST("a finger of the volume hand steps through what it is set to, once for each bend", {
+  SteerRig r;
+  r.s.steer = true;
+  r.hold({}, 0, 1);
+  CHECK(heldChord(r).size() == 4);
+  r.hold({0}, 0, 2);
+  CHECK(r.is(0, ChordScale::Major, ChordFormat::Seventh));
+  CHECK(heldChord(r).size() == 5 && r.notes(0).empty());
+  // Lost for a moment, it is still the same bend.
+  r.left = {};
+  r.run(0.2);
+  r.hold({0}, 0, 1);
+  CHECK(r.is(0, ChordScale::Major, ChordFormat::Seventh));
+  // The ring finger still plays a melody, which goes on while the middle one changes the scale.
+  r.hold({}, 0, 0.3);
+  r.hold({2}, 0, 0.3);
+  CHECK(r.engine.now().scale == 0 && r.notes(0).size() == 1);
+  r.hold({1, 2}, 0, 1);
+  CHECK(r.is(0, ChordScale::Minor, ChordFormat::Seventh));
+  for (int n : heldChord(r)) CHECK(scaleNotes(Scale::Minor, 0).steps.contains(n % 12));
+  // Closing the hand is a rest, and so is opening it.
+  r.left = closedHand(0, 0);
+  r.run(1);
+  r.hold({}, 0, 1);
+  CHECK(r.is(0, ChordScale::Minor, ChordFormat::Seventh));
+  // It lasts without the hand, until something else is set.
+  r.left = {};
+  r.run(3);
+  CHECK(r.is(0, ChordScale::Minor, ChordFormat::Seventh));
+  r.s.key.scale = ChordScale::Lydian;
+  r.run(0.2);
+  CHECK(r.is(0, ChordScale::Lydian, ChordFormat::Seventh));
+  r.s.steer = false;
+  r.run(0.2);
+  CHECK(r.is(0, ChordScale::Lydian, ChordFormat::Triad));
+})
+
+TEST("raising the volume hand goes up through the keys, and putting it up or away doesn't", {
+  SteerRig r;
+  r.s.steer = true;
+  r.move(-0.4, 0);
+  r.hold({}, 0, 1);
+  CHECK(r.root() == 0);
+  r.move(0, 0.12);
+  r.hold({}, 0.12, 0.5);
+  CHECK(r.root() == 2 && heldChord(r)[0] % 12 == 2);
+  r.move(0.12, -0.06);
+  r.hold({}, -0.06, 0.5);
+  CHECK(r.root() == 11);
+  r.move(-0.06, -0.5, 0.3);
+  r.left = {};
+  r.run(1);
+  r.hold({}, 0.1, 1);
+  CHECK(r.root() == 11);
+})
+
+TEST("each part of the volume hand can be set to something else, and the volume then stays full", {
+  SteerRig r;
+  r.s.steer = true;
+  r.s.fingerMelodies = false;
+  CHECK(!r.s.volumeByHand());
+  r.s.handSteer = HandSteer::Scale;
+  r.s.fingerSteer = {FingerSteer::PreviousKey, FingerSteer::Melody, FingerSteer::PreviousFormat, FingerSteer::PreviousScale};
+  r.hold({}, 0, 1);
+  r.hold({0}, 0, 1);
+  r.hold({1}, 0, 1);
+  CHECK(r.is(11, ChordScale::Major, ChordFormat::Triad));
+  r.hold({2}, 0, 1);
+  CHECK(r.is(11, ChordScale::Major, ChordFormat::Fifth));
+  r.hold({3}, 0, 1);
+  CHECK(r.is(11, ChordScale::Mixolydian, ChordFormat::Fifth));
+  r.hold({}, 0.06, 1);
+  CHECK(r.is(11, ChordScale::Major, ChordFormat::Fifth));
+  r.s.handSteer = HandSteer::Nothing;
+  CHECK(r.s.volumeByHand());
+})
+
 int main() { return runTests(); }

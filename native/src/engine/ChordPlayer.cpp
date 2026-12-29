@@ -34,8 +34,8 @@ void ChordPlayer::frame(const Beat& time, const ChordInput& input, const ChordOp
   readPitchHand(input);
   readFinger(input.finger);
   keepClock(time, input.song != nullptr);
-  if (mClock.opens(set.chordGrid)) mScale = input.scale;
-  const ChordOptions o = inScale(set);
+  if (mClock.opens(set.chordGrid)) mSteered = input.steered;
+  const ChordOptions o = asSteered(set);
   const bool song = followSong(input, o);
 
   // A gesture is a clearer wish than the voice.
@@ -81,7 +81,7 @@ void ChordPlayer::silence() {
   mMoved.clear();
   mBends.clear();
   mParts = {};
-  mScale.reset();
+  mSteered.reset();
   sing(-1, 0);
   mLimiter.reset();
   mLive = mStruck = mSounding = false;

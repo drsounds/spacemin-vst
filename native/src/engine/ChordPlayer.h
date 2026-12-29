@@ -5,6 +5,7 @@
 
 #include "BeatClock.h"
 #include "Riffs.h"
+#include "Steering.h"
 #include "Voices.h"
 
 namespace spacemin {
@@ -54,8 +55,8 @@ struct ChordInput {
   int bendBy = 1;
   /** What the parts of a body vary. */
   PartMoves parts;
-  /** The scale to play in instead of the one that is set, from the next line of the grid on. */
-  std::optional<ChordScale> scale;
+  /** The key, scale and type of chord instead of those that are set, from the next line of the grid on. */
+  std::optional<Harmonic> steered;
   /** Finger of the melody hand that plays, or -1. */
   int finger = -1;
   HumInput hum;
@@ -88,16 +89,19 @@ public:
   /** Lets go of every note. */
   void silence();
 
-  /** The options with the scale that plays now. */
-  ChordOptions inScale(ChordOptions o) const {
-    if (mScale) o.key.scale = *mScale;
+  /** The options with the key, the scale and the type of chord that play now. */
+  ChordOptions asSteered(ChordOptions o) const {
+    if (mSteered) {
+      o.key = mSteered->key;
+      o.format = mSteered->format;
+    }
     return o;
   }
   /** The lowest note of the chord, 0 = C .. 11 = B; -1 before the first one. */
   int bass() const { return mPlain.empty() ? -1 : mPlain[0] % 12; }
 
   int degree() const { return mDegree; }
-  /** The chord the gesture would bring. This and harmony() want the options from inScale(). */
+  /** The chord the gesture would bring. This and harmony() want the options from asSteered(). */
   int nextDegree(const ChordOptions& o) const;
   /** The next chord is asked for and waits for its time. */
   bool waiting() const { return mWaiting; }
@@ -153,8 +157,8 @@ private:
   Fingers mBends;
   int mBendBy = 1;
   PartMoves mParts;
-  /** Takes the place of the scale that is set. */
-  std::optional<ChordScale> mScale;
+  /** Takes the place of the key, the scale and the type of chord that are set. */
+  std::optional<Harmonic> mSteered;
   Moves mMoved;
   /** Whether the pitch hand plays now, whether it began since the last line, and what is heard. */
   bool mLive = false, mStruck = false, mSounding = false, mPlayed = false;

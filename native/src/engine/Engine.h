@@ -40,8 +40,10 @@ struct Performance {
 struct NowPlaying {
   std::atomic<bool> chords{false};
   std::atomic<int> degree{0}, nextDegree{0};
-  /** The scale that plays, a ChordScale, which a sign may have changed; and the chord's lowest note, 0 = C, or -1. */
-  std::atomic<int> scale{0}, bass{-1};
+  /** The key, the ChordScale and the ChordFormat that play, which a hand may have changed. */
+  std::atomic<int> root{0}, scale{0}, format{0};
+  /** The chord's lowest note, 0 = C, or -1. */
+  std::atomic<int> bass{-1};
   /** The next chord is asked for and comes on its beat. */
   std::atomic<bool> waiting{false};
   /** The beat of the bar, from 0; -1 while no time is kept. */
@@ -96,7 +98,9 @@ private:
   Reading readTheremin(double seconds, const Performance& performance, const InstrumentPose& pose, const Settings& s);
   void playChords(const Beat& time, const Performance& performance, const InstrumentPose& pose, const Settings& s,
                   const Reading& reading, const ChordOptions& options);
-  std::optional<ChordScale> readSigns(double seconds, KeySign shown, const Settings& s);
+  void keepSteered(const Settings& s);
+  /** Lets the volume hand change the harmony, and returns the finger that plays a melody, or -1. */
+  int readVolumeHand(const Hand& hand, const InstrumentPose& pose, const Settings& s);
   struct LeadRules;
   LeadRules leadRules(const Settings& s, const ChordOptions& options) const;
   void playLead(double seconds, const Reading& reading, const Settings& s, const LeadRules& rules);
@@ -116,13 +120,17 @@ private:
   bool mGesture = false;
   SignReader mSigns;
   double mTime = 0;
-  /** The scale a sign has changed to, and the one that was set then. */
-  std::optional<ChordScale> mScale;
-  ChordScale mSetScale = ChordScale::Major;
+  FingerSteps mSteps;
+  HandDial mDial;
+  /** The finger whose melody plays, or -1. */
+  int mMelody = -1;
+  /** The harmony as signs and the volume hand have changed it, and as it was set then. */
+  Harmonic mSteered, mSet;
+  bool mSteering = false;
   int mHeight = 0;
   double mHeldVolume = 1;
   /** The steps counted so far, and the note of the foot that is down, or -1. */
-  unsigned mSteps = 0;
+  unsigned mFootsteps = 0;
   int mFoot = -1;
   bool mMuffled = false;
 

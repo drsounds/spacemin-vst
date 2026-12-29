@@ -103,6 +103,12 @@ void defineParams(IPluginBase& plugin) {
   plugin.GetParam(kGap)->InitInt("Step gap", s.gap, 1, 4, "", 0, group);
   choice(kLeap, "Widest leap", 0, {"an octave", "two octaves", "any"});
   toggle(kKeySigns, "Signs change the scale", s.keySigns);
+  toggle(kSteer, "Left hand changes harmony", s.steer);
+  choice(kHandSteer, "Left hand up and down", s.handSteer, {"nothing", "key", "chord scale", "chord type"});
+  const char* const fingers[] = {"Left index finger", "Left middle finger", "Left ring finger", "Left little finger"};
+  for (int i = 0; i < kFingers; i++)
+    choice(kIndexSteer + i, fingers[i], s.fingerSteer[i],
+           {"melodies", "next key", "previous key", "next scale", "previous scale", "next chord type", "previous chord type"});
   note(kNoteCeiling, "Note ceiling", s.limits.top, kChordTop, 108);
 
   group = "Humming";
@@ -184,6 +190,16 @@ const char* helpFor(int param) {
     case kKeySigns:
       return "Close a hand and hold the thumb up for major, down for minor, or to the side for the next scale like it. With "
              "the whole body: arms up, arms crossed, or hands on the hips. Hold it for half a second.";
+    case kSteer:
+      return "The hand by the loop, the left one unless you play left-handed, changes the key, the scale and the type of "
+             "chord while you play, as chosen below. It lasts until you set something else.";
+    case kHandSteer:
+      return "Raise or lower the open hand, 6 cm for each step, counted from where it first rests. Close it to move it "
+             "without changing anything. The volume then stays full.";
+    case kIndexSteer:
+    case kMiddleSteer:
+    case kRingSteer:
+    case kLittleSteer: return "What bending this finger does. Each bend is one step, on the next chord time.";
     case kGap:
       return "How far notes move at least: from one note of a riff to the next, when a finger changes the chord, and on top "
              "of each new chord. 1 is any step of the scale, 2 a third, 3 a fourth and 4 a fifth.";
@@ -271,6 +287,9 @@ Settings readSettings(const IPluginBase& plugin) {
   s.melodyLevel = value(kMelodyLevel);
   s.fingerChords = on(kFingerChords);
   s.keySigns = on(kKeySigns);
+  s.steer = on(kSteer);
+  choose(kHandSteer, s.handSteer);
+  for (int i = 0; i < kFingers; i++) choose(kIndexSteer + i, s.fingerSteer[i]);
   s.gap = whole(kGap);
   s.limits.leap = kLeaps[whole(kLeap)];
   s.limits.top = kChordTop + whole(kNoteCeiling);

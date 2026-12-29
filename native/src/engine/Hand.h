@@ -148,6 +148,8 @@ double readVolume(double distance, double reach);
 /** Index, middle, ring, little. */
 constexpr int kFingers = 4;
 
+/** A finger that plays stops when it is bent less than this. */
+constexpr double kStraight = 0.3;
 /** 0 (straight) .. 1 (folded back on itself). */
 double bendOf(const HandPoints& points, int finger);
 /** 0 with the hand upright, 1 with it lying on its side. */

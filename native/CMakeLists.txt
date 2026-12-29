@@ -43,6 +43,7 @@ add_library(spacemin-core STATIC
   src/engine/PartsReader.cpp
   src/engine/Riffs.cpp
   src/engine/Song.cpp
+  src/engine/Steering.cpp
   src/engine/Voices.cpp
   src/hum/Compose.cpp
   src/hum/Humming.cpp

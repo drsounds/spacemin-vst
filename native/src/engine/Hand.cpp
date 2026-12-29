@@ -23,9 +23,8 @@ constexpr double kStepHeight = 0.05;
 
 /** Knuckle, middle joint and tip of each finger. */
 constexpr int kJoints[kFingers][3] = {{5, 6, 8}, {9, 10, 12}, {13, 14, 16}, {17, 18, 20}};
-/** Bent this much a finger starts playing, and this little it stops. */
+/** Bent this much a finger starts playing; see kStraight. */
 constexpr double kBent = 0.42;
-constexpr double kStraight = 0.3;
 
 double clamp01(double x) { return std::clamp(x, 0.0, 1.0); }
 

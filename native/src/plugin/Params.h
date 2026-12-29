@@ -96,6 +96,13 @@ enum Param {
   // Which notes the body varies, and signs for the scale
   kBodyParts,
   kKeySigns,
+  // What the volume hand changes in the harmony. The fingers follow each other
+  kSteer,
+  kHandSteer,
+  kIndexSteer,
+  kMiddleSteer,
+  kRingSteer,
+  kLittleSteer,
   kNumParams
 };
 

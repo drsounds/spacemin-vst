@@ -145,9 +145,11 @@ void Spacemin::OnIdle() {
   if (!s.chordsOn && mHumming.state() != Humming::State::Off) mHumming.turnOff();
   Humming::Options humming;
   humming.sensitivity = s.humSensitivity;
-  // In the scale that plays, which a sign may have changed.
-  const Key key{s.key.root, s.chordsOn && now.chords ? static_cast<ChordScale>(now.scale.load()) : s.key.scale};
-  humming.compose = {key, s.chordFormat, s.progression, now.tempo, now.meter, gridOf(s.melodyTiming, now.meter),
+  // In the harmony that plays, which a hand may have changed.
+  const Harmonic plays = s.chordsOn && now.chords
+                           ? Harmonic{{now.root, static_cast<ChordScale>(now.scale.load())}, static_cast<ChordFormat>(now.format.load())}
+                           : Harmonic{s.key, s.chordFormat};
+  humming.compose = {plays.key, plays.format, s.progression, now.tempo, now.meter, gridOf(s.melodyTiming, now.meter),
                      gridOf(s.chordTiming, now.meter), s.humSnap, s.humKey};
   mHumming.setOptions(humming);
   // The project has something new to save.

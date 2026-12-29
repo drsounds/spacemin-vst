@@ -44,6 +44,9 @@ Fingers, voice and body, all under *Settings*:
 - *Signs change the scale*: close a hand and hold the thumb up for major, down for minor, or to the side for
   the next scale like it. The whole body does the same with both arms up, arms crossed, or hands on the
   hips.
+- *Left hand changes the harmony*, off until you turn it on: each finger of the hand by the loop steps to the
+  next or previous key, scale or type of chord, or keeps its melodies, and raising or lowering the whole
+  hand steps through the one you choose.
 - *Humming* needs *Play chords*. Your voice picks chords and plays a melody, on the beat and in the
   key. The red dot takes down a whole phrase, which becomes a looping song with chords, kept in the
   DAW's project. Wear headphones: the microphone also hears what the DAW plays through speakers.
