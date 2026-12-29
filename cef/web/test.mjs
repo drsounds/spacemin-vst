@@ -217,6 +217,14 @@ await page.getByText("Channels, pitch bend", { exact: false }).click();
 await page.getByText("Host tempo: 120 BPM").waitFor();
 await shot("settings");
 assert.equal(await page.getByText("GRAINS").count(), 0, "nothing that makes sound is left");
+await page.getByRole("button", { name: "Back to all settings" }).click();
+await page.getByText("GENERAL", { exact: true }).click();
+await page.getByRole("button", { name: "Licenses and source code" }).click();
+const licenses = page.getByRole("dialog").getByText("Copyright (c) Meta");
+await licenses.waitFor();
+for (const name of ["three", "react", "@tensorflow/tfjs-core", "@mediapipe/tasks-vision", "Bungalow Sans"])
+  assert.ok((await licenses.innerText()).includes(`\n${name}`), `the licenses name ${name}`);
+await page.getByRole("button", { name: "Close", exact: true }).click();
 await page.getByRole("button", { name: "Close settings" }).first().click();
 
 /** As when a project is loaded. */
