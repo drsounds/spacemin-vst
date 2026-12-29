@@ -119,6 +119,8 @@ void PickControl::OnPopupMenuSelection(IPopupMenu* menu, int) {
 
 RowControl::RowControl(const IRECT& bounds, int param) : IControl(bounds, param) {
   mDblAsSingleClick = true;
+  // Otherwise PromptUserInput does nothing, without a word: no menu, and no field to type in.
+  DisablePrompt(false);
   mText = IText(16, kCream, kMedium, EAlign::Center, EVAlign::Middle, 0, kDusk, kCream);
 }
 
